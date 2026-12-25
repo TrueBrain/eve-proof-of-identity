@@ -70,6 +70,15 @@ pub struct TestRandom {
     left: Vec<u8>,
 }
 
+impl TestRandom {
+    pub fn starting_at(counter: u64) -> TestRandom {
+        TestRandom {
+            counter,
+            left: vec![],
+        }
+    }
+}
+
 impl RngCore for TestRandom {
     fn fill_bytes(&mut self, dest: &mut [u8]) {
         for byte in dest {

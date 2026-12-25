@@ -40,7 +40,7 @@ pub fn establish(
 
 /// The fingerprint of this one session. If a relay in the middle swaps a key share, the two sides
 /// get different fingerprints. This is what the identity proofs are bound to.
-fn session_id(room: &Room, ends: &Ends, member_share: &[u8], boss_share: &[u8]) -> SessionId {
+pub fn session_id(room: &Room, ends: &Ends, member_share: &[u8], boss_share: &[u8]) -> SessionId {
     let parts = [
         b"eve-gq/1",
         room.id.as_slice(),
@@ -52,7 +52,7 @@ fn session_id(room: &Room, ends: &Ends, member_share: &[u8], boss_share: &[u8]) 
     SessionId(Sha256::digest(parts.map(lp).concat()).into())
 }
 
-fn derive_keys(agreed: &[u8; 64], session: &SessionId) -> Keys {
+pub fn derive_keys(agreed: &[u8; 64], session: &SessionId) -> Keys {
     let mut keys = [0; 64];
     Hkdf::<Sha256>::new(Some(&session.0), agreed)
         .expand(b"eve-gq/1 keys", &mut keys)
