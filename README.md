@@ -1,53 +1,47 @@
 # EVE proof of identity
 
-A fleet boss and a fleet member, each with their own app, want to talk through a relay. They want to
-be sure who is on the other side, without having to trust that relay, or any other third party.
+**Can two EVE Online players prove to each other who they are, without having to trust anyone in between?**
 
-EVE Online already gives every player a signed statement of who they are: the token of the EVE SSO.
-You cannot simply show that to someone, as they could then use it to pass for you. With a
-[GQ proof](protocol/src/identity/gq.rs) you can prove that you have CCP's signature, without showing it.
+Say a fleet boss and a fleet member each run an app, and those apps talk through a relay somewhere on the
+internet. The member wants to know that this really is their boss. The boss wants to know that this really is
+a member of the fleet. And whoever runs that relay should not be able to fool either of them.
 
-This is a proof of concept. It runs completely in your browser: the relay, the apps, ESI, and
-the attackers who try to break it.
+This proof of concept shows that it can be done, with nothing more than the login EVE already has.
 
-## Try it
+**[Try it in your browser](https://truebrain.github.io/eve-proof-of-identity/)**, and see if you can break it.
 
-Open <https://truebrain.github.io/eve-proof-of-identity/>. Or run it yourself. You need [Rust](https://rustup.rs),
-[wasm-pack](https://github.com/wasm-bindgen/wasm-pack) and Python 3.
+## What we want to prove
 
-    rustup target add wasm32-unknown-unknown
-    cargo install wasm-pack
-    make serve
+1. **You are who you say you are.** The other side knows which character you are, because CCP signed for it.
+2. **Nobody can reuse your proof.** It is good for one conversation. Neither the other side nor the relay can
+   use it to pass for you.
+3. **Only the fleet gets in.** Members only talk to the boss of their fleet, and the boss only to its members.
+4. **The relay cannot listen in.** It cannot read or change what you say, and is not told who you are.
+5. **Nobody else is needed.** There is no central server that vouches for people or keeps a secret. CCP does not
+   have to change anything.
 
-Then open <http://localhost:8080/>.
+Each of these has its limits. Those are [listed below](#what-it-does-not-do).
 
-There are two ways to play:
+## The idea
 
-* **Simulated characters**: no login needed.
-* **EVE characters**: log in with two or more characters. Tokens stay in the browser tab.
+When you log in with the EVE SSO, the app gets a token: a statement of who you are, signed by CCP. That is exactly
+the proof we need, but you cannot just show it to someone. Whoever has your token can pass for you.
 
-## Where is what
-
-| Folder | What |
-|---|---|
-| [`protocol/`](protocol/src/lib.rs) | **The actual protocol.** No network, no clock, no WebAssembly: just bytes in, bytes out |
-| [`protocol/vectors/`](protocol/vectors) | A complete handshake with every value written out, to check a port to another language |
-| [`simulator/`](simulator/src/lib.rs) | Everything around it: relay, mocked ESI, fake SSO, the fleet you play with, the attacks |
-| [`web/`](web/app.js) | The web page, and logging in with the EVE SSO |
-| [`tools/openpubkey-check/`](tools/openpubkey-check/main.go) | Compares our GQ proofs with those of OpenPubkey, the Go implementation |
-
-`simulator` uses `protocol`, never the other way around. Tests are in `tests/`, not between the code.
-
-The protocol answers a few questions, and has a place for each of them:
-
-    protocol/src/
-      room.rs         How do we find each other?
-      identity/       Who are you? Proving which EVE character you are
-      encryption/     How do we talk without anyone listening in, or changing what we say?
-      handshake/      Who does what, and when? This puts the others together: start here
-      messages.rs     Everything that goes over the wire
+So you don't show the signature. Instead, you prove that you *have* it, with a bit of math called a
+Guillou-Quisquater (GQ) proof. The other side can check that against the public keys of CCP, but learns nothing they
+could use themselves. The proof is also tied to this one conversation, so it is worthless anywhere else.
 
 ## How it works
+
+1. **Find each other.** ESI tells both which fleet they are in, and who the boss is. They meet on the relay, in a
+   room named after a hash of the fleet ID.
+2. **Agree on a key.** This only works out if both know who the boss is. The relay sees nothing but random
+   numbers, which is no help in guessing who that is. This is called a PAKE.
+3. **Prove who you are**, encrypted with that key. The boss goes first, so members only reveal themselves to the
+   real boss.
+4. **Check the fleet.** The member checks that it is talking to the boss, the boss that it is talking to a member.
+
+After that they can talk, and the relay only passes on what it cannot read.
 
     member                                         boss
       | -- Hello: key share -----------------------> |
@@ -59,13 +53,14 @@ The protocol answers a few questions, and has a place for each of them:
       | <----------------- [texts] ----------------> |        [...] = encrypted
       | <---------------- [goodbye] ---------------> |
 
-1. **Find each other.** ESI tells both which fleet they are in, and who the boss is. The hash of the
-   fleet ID is the name of the room on the relay.
-2. **Agree on a key**, with a [PAKE](protocol/src/encryption/pake.rs). This only works out if both know who the
-   boss is. To the relay it all looks random, and gives nothing to test a guess on.
-3. **Prove who you are**, with a [GQ proof](protocol/src/identity/proof.rs) that is bound to this session and
-   this role. The boss goes first, so members only reveal themselves to the real boss.
-4. **Check the fleet.** The member checks that it is the boss, the boss that it is a member.
+## Can I break it?
+
+That is the best way to see what every part is for. The web page has a list of attacks: forged tokens, stolen
+proofs, a relay that sits in the middle, and more. They are really carried out, against the real protocol. For most
+of them you can also see what happens *without* the one thing that stops it.
+
+Everything runs in your browser: the apps, the attackers, and stand-ins for the relay and ESI. Use simulated
+characters, or log in with two or more of your own; the tokens stay in the browser tab.
 
 ## What it does not do
 
@@ -78,18 +73,50 @@ The protocol answers a few questions, and has a place for each of them:
 * **The relay sees metadata**: IP addresses, who talks to whom and when, and roughly how much. It can
   also find the fleet ID by trying them all.
 * **The relay can always block.** It can drop messages or break a connection, but not read or change them.
-* **It only works as long as CCP signs with RSA** (RS256). If that changes,
-  [`GqProofs`](protocol/src/identity/proof.rs) has to be replaced by something else.
+* **It only works as long as CCP signs with RSA** (RS256). If that changes, the GQ proof has to be replaced by
+  something else.
 * **It had no independent review, and is not constant-time.** The GQ code uses a general big-number library. Do not
   use this for real before both are fixed.
 
-## Porting it
+---
 
-`protocol/` needs these from the other language: big numbers, SHA-256, SHA-512, SHAKE256, HKDF, Argon2id,
-ChaCha20-Poly1305, and ristretto255 (for example from libsodium). Then make it reproduce
-[`handshake.json`](protocol/vectors/handshake.json).
+## For developers
 
-## Testing
+### Run it yourself
+
+You need [Rust](https://rustup.rs), [wasm-pack](https://github.com/wasm-bindgen/wasm-pack) and Python 3.
+
+    rustup target add wasm32-unknown-unknown
+    cargo install wasm-pack
+    make serve
+
+Then open <http://localhost:8080/>.
+
+[`web/config.js`](web/config.js) has the client ID of this demo. That is not a secret. If you fork this,
+register your own on <https://developers.eveonline.com/>, and change the callback URLs in that same
+file. A real app needs a client ID of its own: it is how the protocol tells tokens of your app from
+those of others.
+
+### Where is what
+
+| Folder | What |
+|---|---|
+| [`protocol/`](protocol/src/lib.rs) | **The actual protocol.** No network, no clock, no WebAssembly: just bytes in, bytes out |
+| [`simulator/`](simulator/src/lib.rs) | Everything around it: relay, mocked ESI, fake SSO, the fleet you play with, the attacks |
+| [`web/`](web/app.js) | The web page, and logging in with the EVE SSO |
+| [`tools/openpubkey-check/`](tools/openpubkey-check/main.go) | Compares our GQ proofs with those of OpenPubkey, the Go implementation |
+
+`simulator` uses `protocol`, never the other way around. Inside the protocol, every question has its own place:
+
+| In `protocol/src/` | Question |
+|---|---|
+| [`room.rs`](protocol/src/room.rs) | How do we find each other? |
+| [`identity/`](protocol/src/identity/mod.rs) | Who are you? |
+| [`encryption/`](protocol/src/encryption/mod.rs) | How do we talk without anyone listening in, or changing what we say? |
+| [`handshake/`](protocol/src/handshake/mod.rs) | Who does what, and when? This puts the others together: start here |
+| [`messages.rs`](protocol/src/messages.rs) | What goes over the wire? |
+
+### Testing
 
     make test               # all tests, including every attack
     make check-openpubkey   # let OpenPubkey verify our proofs; needs Go
@@ -101,12 +128,11 @@ to stop it. It has to fail the first time, and to work the second time. It also 
 * Messing with the messages is stopped by the encryption itself, and that cannot be switched off.
 * A good guess of who the boss is always works. That is the known limit above.
 
-## The client ID
+### Porting it
 
-[`web/config.js`](web/config.js) has the client ID of this demo. That is not a secret. If you fork this,
-register your own on <https://developers.eveonline.com/>, and change the callback URLs in that same
-file. A real app needs a client ID of its own: it is how the protocol tells tokens of your app from
-those of others.
+To use the protocol in another language, that language needs: big numbers, SHA-256, SHA-512, SHAKE256, HKDF, Argon2id,
+ChaCha20-Poly1305, and ristretto255 (for example from libsodium). Then make it reproduce
+[`handshake.json`](protocol/vectors/handshake.json): a complete handshake, with every value written out.
 
 ## License
 
