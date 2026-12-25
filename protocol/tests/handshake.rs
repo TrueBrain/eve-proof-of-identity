@@ -201,3 +201,11 @@ fn a_bad_reply_does_not_keep_us_from_the_real_boss() {
         [Event::Open { .. }]
     ));
 }
+
+#[test]
+fn hello_is_repeated_until_the_boss_answers() {
+    let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+    assert_eq!(both.member.hello_again(), Some(hello.clone()));
+    both.handshake(&hello);
+    assert_eq!(both.member.hello_again(), None);
+}

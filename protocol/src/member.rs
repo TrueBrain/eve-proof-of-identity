@@ -56,18 +56,39 @@ impl Member {
     pub fn new(room: Room, my_sid: Sid, ctx: &mut Context) -> (Member, Frame) {
         let start = starting_point(&room.secret, &room.id, my_sid.as_bytes());
         let share = KeyShare::new(&start, ctx.rng);
-        let hello = Frame::Hello {
-            share: share.public.to_vec(),
+        let member = Member {
+            room,
+            my_sid,
+            share,
+            state: State::WaitingForBoss,
         };
-        (
-            Member {
-                room,
-                my_sid,
-                share,
-                state: State::WaitingForBoss,
-            },
-            hello,
-        )
+        let hello = member.hello();
+        (member, hello)
+    }
+
+    /// The hello once more, or `None` if the boss has already answered.
+    ///
+    /// Send this every few seconds: the boss may not have been in the room yet the first time. The
+    /// boss ignores hellos it has already seen.
+    pub fn hello_again(&self) -> Option<Frame> {
+        match self.state {
+            State::WaitingForBoss => Some(self.hello()),
+            _ => None,
+        }
+    }
+
+    fn hello(&self) -> Frame {
+        Frame::Hello {
+            share: self.share.public.to_vec(),
+        }
+    }
+
+    /// The boss, once the handshake is done.
+    pub fn boss(&self) -> Option<&Character> {
+        match &self.state {
+            State::Open { boss } => Some(&boss.character),
+            _ => None,
+        }
     }
 
     pub fn receive(&mut self, from: &Sid, frame: &Frame, ctx: &mut Context) -> Vec<Event> {
