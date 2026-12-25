@@ -48,6 +48,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 main { display: grid; grid-template: auto minmax(0, 1fr) / 340px minmax(420px, 1fr) 380px; min-height: 0; }
 main > section { overflow-y: auto; min-width: 0; }
+/* Always below #brief, also when that is hidden. */
+#stage, #detail { grid-row: 2; }
 
 /* Buttons and fields */
 
@@ -211,12 +213,13 @@ dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
   body { height: auto; }
   header { flex-wrap: wrap; }
   header p { flex-basis: 100%; order: 1; }
-  main { grid-template: auto / 340px minmax(0, 1fr); }
-  #detail { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line); }
+  main { grid-template: auto 1fr auto / 340px minmax(0, 1fr); }
+  #detail { grid-area: 3 / 1 / auto / -1; border: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 720px) {
   main { grid-template: auto / minmax(0, 1fr); }
-  #controls { grid-row: auto; border-right: 0; }
+  #controls, #stage, #detail { grid-area: auto; }
+  #controls { border-right: 0; }
   #brief { grid-column: 1; }
   #brief article { grid-template: auto 1fr / 1fr; }
   #stage { min-height: 300px; }
