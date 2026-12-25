@@ -7,7 +7,7 @@ use crate::{
         pake::{starting_point, KeyShare},
         session::{establish, Ends},
     },
-    identity::{Character, Expected, Role},
+    identity::{Character, CharacterId, Expected, Role},
     messages::{Frame, Inner, Sid},
     room::Room,
 };
@@ -95,6 +95,21 @@ impl Member {
         match &mut self.state {
             State::Open { boss } => Some(boss.send(&Inner::Text { text: text.into() })),
             _ => None,
+        }
+    }
+
+    /// ESI told us again which fleet we are in, and who its boss is; `None` if we are in no fleet.
+    ///
+    /// If that changed, this is over: who the boss is, is part of the keys. Without this, someone who
+    /// is no longer the boss could go on giving orders.
+    pub fn esi_says(&mut self, fleet: Option<(u64, CharacterId)>) -> Vec<Event> {
+        let Some(why) = self.room.what_changed(fleet) else {
+            return vec![];
+        };
+        match std::mem::replace(&mut self.state, State::Closed) {
+            State::WaitingForBoss { .. } => vec![Event::GaveUp { why: why.into() }],
+            State::WaitingForReady { boss, .. } | State::Open { boss } => self.close(boss, why),
+            State::Closed => vec![],
         }
     }
 

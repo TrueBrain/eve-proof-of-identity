@@ -41,7 +41,9 @@ could use themselves. The proof is also tied to this one conversation, so it is 
    real boss.
 4. **Check the fleet.** The member checks that it is talking to the boss, the boss that it is talking to a member.
 
-After that they can talk, and the relay only passes on what it cannot read.
+After that they can talk, and the relay only passes on what it cannot read. Meanwhile, both keep asking ESI. If
+someone leaves the fleet, or it gets another boss, the session is closed: a proof says who you are, not that you
+still belong there.
 
     member                                         boss
       | -- Hello: key share -----------------------> |
@@ -68,6 +70,9 @@ characters, or log in with two or more of your own; the tokens stay in the brows
   hello, and then reads the payload of the boss's token: name, character ID, and the `owner` hash.
   They get one guess per handshake, but handshakes are cheap. The protocol counts the ones that fail; to
   warn the user, or to limit them, is up to the app. This is the last attack on the page.
+* **Who is out, stays in until the other side asks ESI again.** That goes for an old boss, and for a member who left.
+  ESI caches who the boss is for a minute, and the member list for 5 seconds. What to do if ESI does not answer
+  at all is up to the app.
 * **The other side sees your whole token payload**, except for the signature. That is why the token in
   the proof should have `publicData` only.
 * **The relay sees metadata**: IP addresses, who talks to whom and when, and roughly how much. It can

@@ -24,6 +24,8 @@ pub struct Boss {
     /// How many handshakes were not finished. Every wrong guess of who the boss is ends up in here, so
     /// if this keeps growing, someone is trying to find out. The app should warn the user.
     pub failed_handshakes: u32,
+    /// We are no longer the boss of this fleet.
+    is_over: bool,
 }
 
 /// A session with one member.
@@ -54,7 +56,14 @@ enum State {
 // What the app calls.
 impl Boss {
     pub fn new(room: Room, my_sid: Sid, members: BTreeSet<CharacterId>) -> Boss {
-        Boss { room, my_sid, members, sessions: BTreeMap::new(), failed_handshakes: 0 }
+        Boss {
+            room,
+            my_sid,
+            members,
+            sessions: BTreeMap::new(),
+            failed_handshakes: 0,
+            is_over: false,
+        }
     }
 
     /// A frame arrived.
@@ -65,6 +74,26 @@ impl Boss {
             // Someone else who thinks they are the boss.
             Frame::Reply { .. } => vec![],
         }
+    }
+
+    /// ESI told us again which fleet we are in, and who its boss is; `None` if we are in no fleet.
+    ///
+    /// If we are no longer the boss, this closes every session, and does not answer anyone any more.
+    /// This is only good manners: members have to find out for themselves, see
+    /// [`super::Member::esi_says`].
+    pub fn esi_says(&mut self, fleet: Option<(u64, CharacterId)>) -> Vec<Event> {
+        let Some(why) = self.room.what_changed(fleet) else {
+            return vec![];
+        };
+        self.is_over = true;
+        let sessions = self.sessions.values_mut();
+        let still_there = sessions.filter(|session| !matches!(session.state, State::Closed));
+        still_there.flat_map(|session| session.close(why)).collect()
+    }
+
+    /// Are we no longer the boss? If we are still in the fleet: reconnect as a member.
+    pub fn is_closed(&self) -> bool {
+        self.is_over
     }
 
     /// ESI gave us a new member list: let in who was pending, cut off who left.
@@ -134,6 +163,9 @@ impl Boss {
 // The steps of the handshake.
 impl Boss {
     fn on_hello(&mut self, from: &Sid, share: &[u8], ctx: &mut Context) -> Vec<Event> {
+        if self.is_over {
+            return vec![];
+        }
         // One handshake per connection. This also makes that one connection gets one guess.
         if self.sessions.contains_key(from) {
             return vec![];

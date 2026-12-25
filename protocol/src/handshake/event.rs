@@ -33,7 +33,7 @@ pub enum Event {
     Ignored { peer: Sid, why: String },
     /// This session is over. The member has to reconnect to try again.
     Closed { peer: Sid, why: String },
-    /// The member only: the boss did not answer. Reconnect to try again.
+    /// The member only: the boss did not answer, or is no longer the boss. Reconnect to try again.
     GaveUp { why: String },
 }
 

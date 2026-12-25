@@ -220,3 +220,59 @@ fn a_member_does_not_wait_forever() {
     assert!(both.member.tick(deadline - 1).is_empty());
     assert!(matches!(both.member.tick(deadline)[..], [Event::GaveUp { .. }]));
 }
+
+/// Who is no longer the boss should not go on giving orders. Their own app may not cooperate, so it is
+/// the member who has to act.
+#[test]
+fn a_member_leaves_as_soon_as_the_fleet_or_its_boss_changes() {
+    for changed in [Some((FLEET, BOB)), Some((FLEET + 1, ALICE)), None] {
+        let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+        let events = both.handshake(&hello);
+        both.member_gets(&sent(&events));
+        assert!(both.member.esi_says(Some((FLEET, ALICE))).is_empty());
+        assert!(both.member.say("still here").is_some());
+        let order = sent(&both.boss.say("Jump on contact"));
+
+        let events = both.member.esi_says(changed);
+        assert!(closed(&events).is_some());
+        assert!(both.member.is_closed());
+        assert!(both.member.say("hello?").is_none());
+        assert!(both.member_gets(&order).is_empty());
+        assert!(both.member.esi_says(changed).is_empty());
+    }
+}
+
+#[test]
+fn a_member_who_is_not_in_yet_also_notices_the_new_boss() {
+    // Nobody answered yet.
+    let (mut both, _) = start(&[ALICE, BOB], ALICE);
+    let events = both.member.esi_says(Some((FLEET, BOB)));
+    assert!(matches!(events[..], [Event::GaveUp { .. }]));
+    assert_eq!(both.member.hello_again(), None);
+
+    // The boss has our proof, but did not let us in yet.
+    let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+    let ready = sent(&both.handshake(&hello));
+    assert!(closed(&both.member.esi_says(Some((FLEET, BOB)))).is_some());
+    assert!(both.member_gets(&ready).is_empty());
+    assert!(both.member.boss().is_none());
+}
+
+#[test]
+fn a_boss_steps_down_when_someone_else_takes_over() {
+    let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+    let events = both.handshake(&hello);
+    both.member_gets(&sent(&events));
+    assert!(both.boss.esi_says(Some((FLEET, ALICE))).is_empty());
+    assert!(!both.boss.is_closed());
+
+    let events = both.boss.esi_says(Some((FLEET, BOB)));
+    let events = both.member_gets(&sent(&events));
+    assert_eq!(closed(&events), Some("the fleet has another boss"));
+    assert!(both.boss.is_closed());
+    assert_eq!(both.boss.failed_handshakes, 0);
+
+    // Someone who has not heard yet, on a connection that is new to us.
+    let late = "late-sid".into();
+    assert!(both.boss.receive(&late, &hello, &mut both.alice.at(NOW)).is_empty());
+}
