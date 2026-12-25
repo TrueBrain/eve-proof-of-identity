@@ -46,6 +46,7 @@ the order that [`protocol/src/lib.rs`](protocol/src/lib.rs) lists them.
       |                         check it, or close   |
       | <- [ready] --------------------------------- |
       | <----------------- [texts] ----------------> |        [...] = encrypted
+      | <---------------- [goodbye] ---------------> |
 
 1. **Find each other.** ESI tells both which fleet they are in, and who the boss is. The hash of the
    fleet ID is the name of the room on the relay.
@@ -59,7 +60,8 @@ the order that [`protocol/src/lib.rs`](protocol/src/lib.rs) lists them.
 
 * **A good guess of who the boss is can be confirmed.** Whoever knows the fleet and its boss can say
   hello, and then reads the payload of the boss's token: name, character ID, and the `owner` hash.
-  They get one guess per handshake, and the boss's app counts those that fail. This is attack 13.
+  They get one guess per handshake, but handshakes are cheap. The protocol counts the ones that fail; to
+  warn the user, or to limit them, is up to the app. This is attack 13.
 * **The other side sees your whole token payload**, except for the signature. That is why the token in
   the proof should have `publicData` only.
 * **The relay sees metadata**: IP addresses, who talks to whom and when, and roughly how much. It can
@@ -67,7 +69,7 @@ the order that [`protocol/src/lib.rs`](protocol/src/lib.rs) lists them.
 * **The relay can always block.** It can drop messages or break a connection, but not read or change them.
 * **It only works as long as CCP signs with RSA** (RS256). If that changes,
   [`GqProofs`](protocol/src/proof.rs) has to be replaced by something else.
-* **It is not reviewed, and not constant-time.** The GQ code uses a general big-number library. Do not
+* **It had no independent review, and is not constant-time.** The GQ code uses a general big-number library. Do not
   use this for real before both are fixed.
 
 ## Porting it
@@ -81,8 +83,9 @@ ChaCha20-Poly1305, and ristretto255 (for example from libsodium). Then make it r
     make test               # all tests, including every attack
     make check-openpubkey   # let OpenPubkey verify our proofs; needs Go
 
-Every attack is tested in three ways: it fails, it works once its own guard is switched off, and it still
-fails if only all the *other* guards are switched off.
+Every attack is tested to fail, and to still fail with all *other* guards switched off. With its own guard
+switched off, it has to work. That last one is not possible for attacks 10a to 10c, as the encryption
+cannot be switched off. Attack 13 always works: that is the known limit above.
 
 ## The client ID
 
