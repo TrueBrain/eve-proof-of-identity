@@ -6,6 +6,7 @@ use eve_gq_protocol::{
     proof::{Character, CharacterId, Expected, GqProofs, ProofSystem, Role, SessionId},
 };
 use rand_core::OsRng;
+use std::{cell::RefCell, collections::BTreeSet};
 
 pub struct Cast {
     pub characters: Vec<Character>,
@@ -13,6 +14,8 @@ pub struct Cast {
     /// The keys that everybody trusts: CCP's or the fake SSO's, never both.
     pub trusted_keys: Vec<RsaKey>,
     tokens: Tokens,
+    /// Every token that was handed out, to be able to check that none of them leaked.
+    pub used_tokens: RefCell<BTreeSet<String>>,
 }
 
 enum Tokens {
@@ -24,7 +27,7 @@ enum Tokens {
 impl Cast {
     pub fn simulated() -> Cast {
         // These IDs are too high to be real characters.
-        let names = ["Alice", "Bob", "Carol", "Mallory"];
+        let names = ["Alice", "Bobby", "Carol", "Mallory"];
         let characters = names.iter().zip(9_000_000_001..);
         let characters = characters.map(|(name, id)| Character {
             id,
@@ -36,6 +39,7 @@ impl Cast {
             client_id: "simulated-client-id".into(),
             trusted_keys: vec![sso.public_key.clone()],
             tokens: Tokens::Simulated(sso),
+            used_tokens: RefCell::default(),
         }
     }
 
@@ -57,6 +61,7 @@ impl Cast {
             client_id,
             trusted_keys,
             tokens: Tokens::Real(tokens),
+            used_tokens: RefCell::default(),
         })
     }
 
@@ -88,6 +93,7 @@ impl Cast {
                 tokens[index.expect("it was just found")].clone()
             }
         };
+        self.used_tokens.borrow_mut().insert(token.clone());
         let (ccp_keys, client_id) = (self.trusted_keys.clone(), self.client_id.clone());
         Ok(GqProofs {
             token,
