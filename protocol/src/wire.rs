@@ -65,6 +65,8 @@ pub enum Inner {
     Ready,
     /// What it was all for.
     Text { text: String },
+    /// Either way: this session is over. Reconnect to try again.
+    Goodbye { why: String },
 }
 
 mod base64_bytes {

@@ -10,8 +10,6 @@ type Json = Result<String, JsError>;
 #[wasm_bindgen]
 pub struct Simulator {
     simulation: Simulation,
-    /// How far the simulation's clock is ahead of the real one, because of "wait 90 seconds".
-    ahead: u64,
 }
 
 #[wasm_bindgen]
@@ -34,18 +32,13 @@ impl Simulator {
 
     fn new(cast: Cast, settings: &str) -> Result<Simulator, JsError> {
         let simulation = Simulation::new(cast, parse(settings)?, now());
-        Ok(Simulator {
-            simulation,
-            ahead: 0,
-        })
+        Ok(Simulator { simulation })
     }
 
     /// Do one thing, see [`crate::simulation::Action`]. Returns the steps that this led to.
     pub fn act(&mut self, action: &str) -> Json {
-        self.simulation.stage.now = now() + self.ahead;
         let steps_before = self.simulation.stage.story.steps.len();
-        self.simulation.act(parse(action)?).map_err(error)?;
-        self.ahead = self.simulation.stage.now.saturating_sub(now());
+        self.simulation.act(parse(action)?, now()).map_err(error)?;
 
         let story = &self.simulation.stage.story;
         Ok(json!({

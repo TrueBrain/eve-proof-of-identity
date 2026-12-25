@@ -1,5 +1,6 @@
 //! Play with a fleet like you would on the web page.
 
+use eve_gq_protocol::encoding::b64;
 use eve_gq_simulator::{cast::Cast, settings::Settings, simulation::Simulation};
 use std::collections::BTreeSet;
 
@@ -49,15 +50,20 @@ fn boss_and_member_talk_and_nothing_leaks() {
 #[test]
 fn the_search_for_leaks_finds_leaks() {
     let mut fleet = fleet();
-    let proofs = fleet.cast.proofs(BOBBY, NOW).unwrap();
+    let token = fleet.cast.proofs(BOBBY, NOW).unwrap().token;
+    // As if somebody forgot the encryption: a whole token, in JSON, in base64.
+    let inner = serde_json::json!({ "type": "proof", "proof": token }).to_string();
     let step = fleet.stage.story.steps.last_mut().unwrap();
-    let (rest, signature) = proofs.token.rsplit_once('.').unwrap();
-    let payload = rest.split('.').nth(1).unwrap();
-    step.wire = Some(serde_json::json!({ "body": [payload, signature] }));
+    step.wire = Some(serde_json::json!({ "sealed": b64(inner) }));
     let leaks = fleet.stage.story.leaks(&fleet.cast);
-    assert!(leaks.contains(&"the name of Bobby".to_string()));
-    assert!(leaks.contains(&"the character ID of Bobby".to_string()));
-    assert!(leaks.contains(&"a token signature".to_string()));
+    assert_eq!(
+        leaks,
+        [
+            "the name of Bobby",
+            "the character ID of Bobby",
+            "a token signature"
+        ]
+    );
 }
 
 #[test]
@@ -96,4 +102,32 @@ fn everyone_starts_again_with_a_new_boss() {
     assert!(can_talk(&fleet, ALICE) && can_talk(&fleet, BOBBY));
     fleet.say(BOBBY, "I am in charge now").unwrap();
     assert!(happened(&fleet, "Alice reads: “I am in charge now”"));
+}
+
+#[test]
+fn someone_who_came_back_too_late_gets_in_after_all() {
+    let mut fleet = fleet();
+    fleet.connect(ALICE).unwrap();
+    // Carol is gone again before ESI lists them, so the boss gives up.
+    fleet.set_in_fleet(CAROL, true).unwrap();
+    fleet.connect(CAROL).unwrap();
+    fleet.set_in_fleet(CAROL, false).unwrap();
+    fleet.wait(90).unwrap();
+    assert!(happened(&fleet, "Goodbye"));
+
+    fleet.set_in_fleet(CAROL, true).unwrap();
+    fleet.wait(5).unwrap();
+    assert!(can_talk(&fleet, CAROL));
+}
+
+/// Waiting is only pretended, so it should not make tokens expire.
+#[test]
+fn tokens_survive_a_lot_of_waiting() {
+    let mut fleet = fleet();
+    for _ in 0..20 {
+        fleet.wait(90).unwrap();
+    }
+    fleet.connect(ALICE).unwrap();
+    fleet.connect(BOBBY).unwrap();
+    assert!(can_talk(&fleet, BOBBY));
 }

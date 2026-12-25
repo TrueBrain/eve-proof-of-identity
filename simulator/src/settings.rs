@@ -47,6 +47,9 @@ impl Settings {
 pub struct WeakenedProofs {
     pub inner: GqProofs,
     pub skip: BTreeSet<Check>,
+    /// How far the simulated clock is ahead of the real one, in seconds. Real tokens know nothing of
+    /// "wait 90 seconds", so they are checked against the real time.
+    pub clock_ahead: u64,
     /// The last proof we made, to show it on the screen. On the wire it is encrypted.
     pub last_made: RefCell<String>,
 }
@@ -56,6 +59,7 @@ impl WeakenedProofs {
         WeakenedProofs {
             inner,
             skip: settings.skip.clone(),
+            clock_ahead: 0,
             last_made: RefCell::default(),
         }
     }
@@ -74,7 +78,7 @@ impl ProofSystem for WeakenedProofs {
     }
 
     fn verify(&self, proof: &str, expected: &Expected, now: u64) -> Report {
-        let mut report = self.inner.verify(proof, expected, now);
+        let mut report = self.inner.verify(proof, expected, now - self.clock_ahead);
         for line in &mut report.checks {
             if !line.passed && self.skip.contains(&line.check) {
                 line.passed = true;

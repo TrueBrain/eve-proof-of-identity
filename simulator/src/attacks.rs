@@ -342,7 +342,8 @@ fn not_in_fleet(scene: &mut Scene) -> Attempt {
     scene.stage.now = now;
     if let App::Boss(boss) = &mut scene.stage.clients.get_mut(&boss_sid).expect("started").app {
         let events = boss.tick(now);
-        scene.stage.tell(&boss_sid, events);
+        let messages = scene.stage.tell(&boss_sid, events);
+        scene.stage.run(messages);
     }
     let messages = scene.stage.say(&boss_sid, SECRET_ORDER);
     if messages.is_empty() {
@@ -584,7 +585,7 @@ impl Scene<'_> {
 
     /// Say hello to the boss like a member would, and read the proof that comes back.
     fn hello_to_boss(&mut self, boss_sid: &Sid, room: &Room) -> Result<WithBoss, String> {
-        let sid = self.stage.connect(&self.attacker_lane());
+        let sid = self.stage.connect(&self.attacker_lane(), room);
         let start = starting_point(&room.secret, &room.id, sid.as_bytes());
         let share = KeyShare::new(&start, &mut OsRng);
         let mut hello = stage::hello(
@@ -617,8 +618,9 @@ impl Scene<'_> {
             self.think(
                 "The attacker cannot decrypt it",
                 "The guess of who the boss is was wrong, so the keys are different. This gives no \
-                 hint about who it is. The boss's app counts this as a failed handshake.",
+                 hint about who it is. To try another guess, the attacker has to start over.",
             );
+            self.stage.disconnect(&sid);
             return Err("The reply can only be read by someone who knows who the boss is.".into());
         };
         let step = self.think(
@@ -664,11 +666,11 @@ impl Scene<'_> {
         message.explain = "Will the boss accept it?".into();
 
         let answer = self.send(&message, boss_sid);
-        let ready = answer.first().ok_or_else(|| self.what_stopped_it())?;
-        self.intercept(ready);
-        match open(&mut us.channel, ready) {
+        let answer = answer.first().ok_or_else(|| self.what_stopped_it())?;
+        self.intercept(answer);
+        match open(&mut us.channel, answer) {
             Some(Inner::Ready) => Ok(()),
-            _ => Err("The boss did not say 'ready'.".into()),
+            _ => Err(self.what_stopped_it()),
         }
     }
 
@@ -698,7 +700,7 @@ impl Scene<'_> {
         make_proof: impl FnOnce(&SessionId) -> String,
     ) -> Result<WithMember, String> {
         let room = self.right_room();
-        let sid = self.stage.connect(&self.attacker_lane());
+        let sid = self.stage.connect(&self.attacker_lane(), &room);
         let start = starting_point(&room.secret, &room.id, member_sid.as_bytes());
         let share = KeyShare::new(&start, &mut OsRng);
         let Frame::Hello { share: theirs } = &hello.frame else {
@@ -763,10 +765,11 @@ impl Scene<'_> {
         message.inside = None;
         self.stage.show(&message, vec![lane_of(self.boss.id)]);
         let steps = self.stage.story.steps.len();
-        self.stage.deliver(boss_sid, &message.from, &message.frame);
+        let answer = self.stage.deliver(boss_sid, &message.from, &message.frame);
         let boss_read_it = self.stage.story.steps[steps..]
             .iter()
             .any(|step| step.tone == Tone::Good);
+        self.stage.run(answer);
         match boss_read_it {
             true => Ok("The boss reads it as if nothing happened.".into()),
             false => Err(

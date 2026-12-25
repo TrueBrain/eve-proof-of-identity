@@ -100,7 +100,7 @@ impl Story {
     }
 
     /// Search everything that went over the wire for what should never be there: names, character
-    /// IDs and token signatures. Also looks inside base64.
+    /// IDs and token signatures. Also looks inside base64, however deep.
     pub fn leaks(&self, cast: &Cast) -> Vec<String> {
         let mut seen = Vec::new();
         for wire in self.steps.iter().filter_map(|step| step.wire.as_ref()) {
@@ -128,18 +128,27 @@ impl Story {
 
 fn collect_text(value: &Value, out: &mut Vec<Vec<u8>>) {
     match value {
-        Value::String(text) => {
-            // Search long base64 only in decoded form. In kilobytes of random letters, a short name
-            // shows up by chance sooner or later.
-            let decoded = unb64(text);
-            if decoded.is_none() || text.len() < 100 {
-                out.push(text.as_bytes().to_vec());
-            }
-            out.extend(decoded);
-        }
+        Value::String(text) => read_everything(text.as_bytes(), out),
+        Value::Number(number) => out.push(number.to_string().into_bytes()),
         Value::Array(items) => items.iter().for_each(|item| collect_text(item, out)),
         Value::Object(fields) => fields.values().for_each(|field| collect_text(field, out)),
-        _ => {}
+        Value::Bool(_) | Value::Null => {}
+    }
+}
+
+/// The text itself, everything in there that decodes as base64, and so on for what comes out of it.
+fn read_everything(text: &[u8], out: &mut Vec<Vec<u8>>) {
+    let decode = |text: &[u8]| unb64(std::str::from_utf8(text).ok()?);
+    // Search one long piece of base64 only in decoded form. In kilobytes of random letters, a short
+    // name shows up by chance sooner or later.
+    if text.len() < 100 || decode(text).is_none() {
+        out.push(text.to_vec());
+    }
+    let is_base64 = |byte: &u8| byte.is_ascii_alphanumeric() || b"-_".contains(byte);
+    for piece in text.split(|byte| !is_base64(byte)) {
+        if let Some(decoded) = decode(piece).filter(|decoded| !decoded.is_empty()) {
+            read_everything(&decoded, out);
+        }
     }
 }
 

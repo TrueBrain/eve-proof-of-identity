@@ -77,7 +77,7 @@ fn nonce(number: u64) -> chacha20poly1305::Nonce {
 fn pad(inner: &Inner) -> Vec<u8> {
     let block = match inner {
         Inner::Proof { .. } => 8192,
-        Inner::Ready | Inner::Text { .. } => 256,
+        _ => 256,
     };
     let json = serde_json::to_vec(inner).expect("always possible for this type");
     let mut padded = lp(&json);

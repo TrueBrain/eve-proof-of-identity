@@ -25,8 +25,8 @@ pub struct Boss {
     /// The fleet's members, according to ESI.
     members: BTreeSet<CharacterId>,
     sessions: BTreeMap<Sid, Session>,
-    /// How many handshakes went wrong. Every wrong guess of who the boss is ends up in here, so if
-    /// this keeps growing, someone is trying to find out. Worth a warning to the user.
+    /// How many handshakes were not finished. Every wrong guess of who the boss is ends up in here, so
+    /// if this keeps growing, someone is trying to find out. The app should warn the user.
     pub failed_handshakes: u32,
 }
 
@@ -146,8 +146,15 @@ impl Boss {
                 });
                 events
             }
-            (State::WaitingForProof { .. }, _) => {
+            (State::WaitingForProof { .. }, Err(_)) => {
                 self.fail(from, "cannot decrypt it: they do not know who the boss is")
+            }
+            (State::WaitingForProof { .. }, Ok(_)) => {
+                self.fail(from, "expected a proof, got something else")
+            }
+            (_, Ok(Inner::Goodbye { why })) => {
+                session.state = State::Closed;
+                vec![closed(from, &format!("they said goodbye: {why}"))]
             }
             (State::Open { .. }, Ok(Inner::Text { text })) => {
                 vec![Event::Text {
@@ -231,17 +238,13 @@ impl Boss {
 
     /// The relay says that this connection is gone.
     pub fn gone(&mut self, sid: &Sid) -> Vec<Event> {
-        match self.sessions.remove(sid) {
-            None
-            | Some(Session {
-                state: State::Closed,
-                ..
-            }) => vec![],
-            Some(_) => vec![Event::Closed {
-                peer: sid.clone(),
-                why: "disconnected".into(),
-            }],
+        match self.sessions.remove(sid).map(|session| session.state) {
+            None | Some(State::Closed) => return vec![],
+            // They may have left because they could not read our reply: a wrong guess.
+            Some(State::WaitingForProof { .. }) => self.failed_handshakes += 1,
+            Some(_) => {}
         }
+        vec![closed(sid, "disconnected")]
     }
 
     /// Who we have a finished handshake with.
@@ -269,12 +272,18 @@ fn open(sid: &Sid, session: &mut Session, character: Character) -> Vec<Event> {
     ]
 }
 
+/// End a session, and tell the member, so that they can reconnect.
 fn close(sid: &Sid, session: &mut Session, why: &str) -> Vec<Event> {
     session.state = State::Closed;
-    vec![Event::Closed {
+    let goodbye = send(sid, session, &Inner::Goodbye { why: why.into() });
+    vec![closed(sid, why), goodbye]
+}
+
+fn closed(sid: &Sid, why: &str) -> Event {
+    Event::Closed {
         peer: sid.clone(),
         why: why.into(),
-    }]
+    }
 }
 
 fn send(sid: &Sid, session: &mut Session, inner: &Inner) -> Event {

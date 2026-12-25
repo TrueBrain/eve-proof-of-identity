@@ -7,10 +7,7 @@ use crate::{
     stage::{hello, App, Stage},
     story::{lane_of, LaneRole, Tone, RELAY},
 };
-use eve_gq_protocol::{
-    proof::{CharacterId, GqProofs},
-    wire::Sid,
-};
+use eve_gq_protocol::{proof::CharacterId, wire::Sid};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -21,6 +18,8 @@ pub struct Simulation {
     pub stage: Stage,
     esi: Option<Esi>,
     relay_is_on: bool,
+    /// How far our clock is ahead of the real one, because of "wait 90 seconds".
+    ahead: u64,
 }
 
 type Outcome = Result<(), String>;
@@ -65,10 +64,13 @@ impl Simulation {
             stage,
             esi: None,
             relay_is_on: false,
+            ahead: 0,
         }
     }
 
-    pub fn act(&mut self, action: Action) -> Outcome {
+    /// `now` is the real time, in seconds since 1970.
+    pub fn act(&mut self, action: Action, now: u64) -> Outcome {
+        self.stage.now = now + self.ahead;
         self.refresh_tokens()?;
         match action {
             Action::StartRelay => self.start_relay(),
@@ -84,10 +86,26 @@ impl Simulation {
 
     /// Tokens are valid for 20 minutes. Every app replaces its own in time.
     fn refresh_tokens(&mut self) -> Outcome {
-        for client in self.stage.clients.values_mut() {
-            client.proofs.inner = self.cast.proofs(client.character.id, self.stage.now)?;
+        let ids = self
+            .stage
+            .clients
+            .values()
+            .map(|client| client.character.id);
+        for id in ids.collect::<Vec<_>>() {
+            let proofs = self.proofs(id)?;
+            let mut clients = self.stage.clients.values_mut();
+            if let Some(client) = clients.find(|client| client.character.id == id) {
+                client.proofs = proofs;
+            }
         }
         Ok(())
+    }
+
+    fn proofs(&self, id: CharacterId) -> Result<WeakenedProofs, String> {
+        let real_time = self.stage.now - self.ahead;
+        let mut proofs = WeakenedProofs::new(self.cast.proofs(id, real_time)?, &self.settings);
+        proofs.clock_ahead = self.ahead;
+        Ok(proofs)
     }
 
     pub fn start_relay(&mut self) -> Outcome {
@@ -176,7 +194,7 @@ impl Simulation {
         let not_in_fleet = format!("ESI says that {} is not in a fleet", who.name);
         let (fleet_id, boss) = esi.fleet_of(id).ok_or(not_in_fleet)?;
         let room = self.settings.room(fleet_id, boss);
-        let proofs = self.proofs(self.cast.proofs(id, self.stage.now)?);
+        let proofs = self.proofs(id)?;
 
         if id == boss {
             let members = self.members_according_to_boss().unwrap_or_default();
@@ -253,27 +271,53 @@ impl Simulation {
         Ok(())
     }
 
-    /// Time passes. The boss's app asks ESI who is in the fleet, and gives up on who takes too long.
+    /// Time passes, and every app does what it has to do every few seconds.
     pub fn wait(&mut self, seconds: u64) -> Outcome {
+        self.ahead += seconds;
         self.stage.now += seconds;
-        let now = self.stage.now;
+        self.refresh_tokens()?;
         self.stage.story.step(
             RELAY,
             Tone::Neutral,
             &format!("{seconds} seconds pass"),
             "The boss's app asks ESI again who is in the fleet. Members who have no answer yet \
-             repeat their hello.",
+             repeat their hello, or give up and reconnect.",
         );
-        let boss_sid = self.esi.as_ref().and_then(|esi| self.sid_of(esi.boss));
-        if let (Some(sid), Some(members)) = (boss_sid, self.members_according_to_boss()) {
-            if let Some(App::Boss(boss)) = self.stage.clients.get_mut(&sid).map(|c| &mut c.app) {
-                let mut events = boss.set_members(members);
-                events.extend(boss.tick(now));
-                let messages = self.stage.tell(&sid, events);
-                self.stage.run(messages);
-            }
+        let now = self.stage.now;
+        let members = self.members_according_to_boss().unwrap_or_default();
+        for sid in self.stage.clients.keys().cloned().collect::<Vec<_>>() {
+            let Some(client) = self.stage.clients.get_mut(&sid) else {
+                continue;
+            };
+            let events = match &mut client.app {
+                App::Boss(boss) => {
+                    let mut events = boss.set_members(members.clone());
+                    events.extend(boss.tick(now));
+                    events
+                }
+                App::Member(member) => member.tick(now),
+            };
+            let messages = self.stage.tell(&sid, events);
+            self.stage.run(messages);
         }
         self.repeat_hellos();
+        self.reconnect_closed()
+    }
+
+    /// Whose session is over, but who is still in the fleet, tries again.
+    fn reconnect_closed(&mut self) -> Outcome {
+        let clients = self.stage.clients.iter();
+        let closed = clients.filter(|(_, client)| is_closed(&client.app));
+        let closed: Vec<_> = closed
+            .map(|(sid, client)| (sid.clone(), client.character.id))
+            .collect();
+        for (sid, id) in closed {
+            let in_fleet = self.esi.as_ref().and_then(|esi| esi.fleet_of(id)).is_some();
+            if in_fleet {
+                self.stage.disconnect(&sid);
+                self.connect(id)?;
+            }
+        }
         Ok(())
     }
 
@@ -302,10 +346,6 @@ impl Simulation {
         }
     }
 
-    fn proofs(&self, proofs: GqProofs) -> WeakenedProofs {
-        WeakenedProofs::new(proofs, &self.settings)
-    }
-
     fn sid_of(&self, id: CharacterId) -> Option<Sid> {
         let mut clients = self.stage.clients.iter();
         let (sid, _) = clients.find(|(_, client)| client.character.id == id)?;
@@ -326,6 +366,7 @@ impl Simulation {
                 "in_fleet": esi.is_some_and(|esi| esi.members.contains(&character.id)),
                 "is_boss": esi.is_some_and(|esi| esi.boss == character.id),
                 "connected": app.is_some(),
+                "is_closed": app.is_some_and(is_closed),
                 "can_talk": app.is_some_and(|app| match app {
                     App::Boss(boss) => boss.connected().count() > 0,
                     App::Member(member) => member.boss().is_some(),
@@ -338,4 +379,8 @@ impl Simulation {
             "characters": characters.collect::<Vec<_>>(),
         })
     }
+}
+
+fn is_closed(app: &App) -> bool {
+    matches!(app, App::Member(member) if member.is_closed())
 }

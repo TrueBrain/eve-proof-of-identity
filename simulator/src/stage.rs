@@ -62,19 +62,19 @@ impl Stage {
         }
     }
 
-    /// Connect to the relay, without joining a room yet.
-    pub fn connect(&mut self, lane: &str) -> Sid {
+    /// Connect to the relay, and join a room.
+    pub fn connect(&mut self, lane: &str, room: &Room) -> Sid {
         let FromRelay::Welcome { sid } = self.relay.connect() else {
             unreachable!("a connection starts with a welcome");
         };
         self.lanes.insert(sid.clone(), lane.into());
+        self.relay.receive(&sid, join(room));
         sid
     }
 
-    fn join(&mut self, who: &Character, room: &Room) -> Sid {
+    fn start_app(&mut self, who: &Character, room: &Room) -> Sid {
         let lane = lane_of(who.id);
-        let sid = self.connect(&lane);
-        let join = ToRelay::Join { room: b64(room.id) };
+        let sid = self.connect(&lane, room);
         let step = self.story.step(
             &lane,
             Tone::Neutral,
@@ -84,12 +84,11 @@ impl Stage {
              connection a random name.",
         );
         step.to = vec![RELAY.into()];
-        step.wire = Some(json!(join));
+        step.wire = Some(json!(join(room)));
         step.fact("connection", short(&sid))
             .fact("room", short(&b64(room.id)))
             .fact("boss, says ESI", room.boss.to_string())
             .fact("status", "in the room");
-        self.relay.receive(&sid, join);
         sid
     }
 
@@ -100,7 +99,7 @@ impl Stage {
         members: BTreeSet<CharacterId>,
         proofs: WeakenedProofs,
     ) -> Sid {
-        let sid = self.join(who, &room);
+        let sid = self.start_app(who, &room);
         let app = App::Boss(Boss::new(room, sid.clone(), members));
         self.clients.insert(
             sid.clone(),
@@ -120,7 +119,7 @@ impl Stage {
         room: Room,
         proofs: WeakenedProofs,
     ) -> (Sid, Message) {
-        let sid = self.join(who, &room);
+        let sid = self.start_app(who, &room);
         let mut ctx = Context {
             proofs: &proofs,
             now: self.now,
@@ -230,11 +229,20 @@ impl Stage {
     /// Write down what happened in an app. Returns what it wants to send.
     pub fn tell(&mut self, sid: &Sid, events: Vec<Event>) -> Vec<Message> {
         let mut messages = Vec::new();
+        let mut closing = None;
         for event in events {
-            if let Event::Send { to, frame } = event {
-                messages.push(self.message(sid, to, frame));
-            } else {
-                self.tell_event(sid, event);
+            match event {
+                // After closing a session, the only thing left to say is goodbye.
+                Event::Send { to, frame } => messages.push(match closing.take() {
+                    Some(why) => goodbye(sid.clone(), to, frame, why),
+                    None => self.message(sid, to, frame),
+                }),
+                other => {
+                    if let Event::Closed { why, .. } = &other {
+                        closing = Some(why.clone());
+                    }
+                    self.tell_event(sid, other);
+                }
             }
         }
         messages
@@ -262,15 +270,17 @@ impl Stage {
             Event::KeysAgreed { peer, session } => {
                 let explain = match i_am_boss {
                     true => {
-                        "The boss makes a key share too, and combines it with the member's. Both \
-                             shares, both connections and the room are hashed into the session ID."
+                        "The boss makes a key share too, and combines it with the other one. The \
+                             other side gets the same key, but only if they know who the boss is. \
+                             Both shares, both connections and the room are hashed into the session \
+                             ID."
                     }
                     false => {
                         "Combining the boss's key share with its own gives the same key, so it \
                               can be decrypted. The member calculates the same session ID."
                     }
                 };
-                let title = format!("{my_name} has a shared key with {}", short(&peer));
+                let title = format!("{my_name} calculates the key for {}", short(&peer));
                 let session = short(&b64(session.0));
                 story
                     .step(lane, Tone::Neutral, &title, explain)
@@ -328,12 +338,25 @@ impl Stage {
                 let title = format!("{my_name} closes the session with {}", short(&peer));
                 let step = story.step(lane, Tone::Bad, &title, &format!("Because: {why}."));
                 step.fact(&short(&peer), "closed");
-                if !i_am_boss {
-                    step.fact("status", "session closed");
-                }
+                match &me.app {
+                    App::Boss(boss) => {
+                        step.fact("failed handshakes", boss.failed_handshakes.to_string())
+                    }
+                    App::Member(_) => step.fact("status", "session closed"),
+                };
+            }
+            Event::GaveUp { why } => {
+                let title = format!("{my_name} gives up");
+                story
+                    .step(lane, Tone::Bad, &title, &format!("Because: {why}."))
+                    .fact("status", "gave up");
             }
         }
     }
+}
+
+fn join(room: &Room) -> ToRelay {
+    ToRelay::Join { room: b64(room.id) }
 }
 
 // The kinds of messages, and what to tell about them.
@@ -399,6 +422,18 @@ pub fn text(from: Sid, to: Sid, frame: Frame, text: &str) -> Message {
                   something to whom, and roughly how long it is."
             .into(),
         inside: Some(json!({ "type": "text", "text": text })),
+    }
+}
+
+pub fn goodbye(from: Sid, to: Sid, frame: Frame, why: String) -> Message {
+    Message {
+        from,
+        to: Some(to),
+        frame,
+        title: "Goodbye".into(),
+        explain: "Tells the other side that this session is over, so that nobody keeps waiting."
+            .into(),
+        inside: Some(json!({ "type": "goodbye", "why": why })),
     }
 }
 

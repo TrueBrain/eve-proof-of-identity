@@ -8,6 +8,7 @@ use eve_gq_simulator::{
     fake_sso_keys::FAKE_CCP,
     settings::Settings,
 };
+use std::collections::BTreeSet;
 
 const NOW: u64 = 1_800_000_000;
 
@@ -85,26 +86,31 @@ fn every_attack_works_when_its_guard_is_switched_off() {
     }
 }
 
-/// So every guard is needed: no other check does its job as well.
+/// So every guard is needed: nothing else does its job as well.
 #[test]
-fn switching_off_the_other_guards_does_not_help() {
+fn switching_off_all_other_guards_does_not_help() {
+    let checks = ATTACKS.iter().filter_map(|attack| match attack.guard {
+        Guard::Check(check) => Some(check),
+        _ => None,
+    });
+    let checks: BTreeSet<_> = checks.collect();
     for each in ATTACKS {
-        let Guard::Check(own_guard) = each.guard else {
-            continue;
-        };
         let mut settings = Settings {
-            pake: false,
-            check_fleet: false,
-            ..Settings::default()
+            pake: each.guard == Guard::Pake,
+            check_fleet: each.guard == Guard::Fleet,
+            skip: checks.clone(),
         };
-        for other in ATTACKS {
-            match other.guard {
-                Guard::Check(check) if check != own_guard => settings.skip.insert(check),
-                _ => false,
-            };
+        if let Guard::Check(own_guard) = each.guard {
+            settings.skip.remove(&own_guard);
         }
         let outcome = attack(each, &settings);
-        assert!(!outcome.succeeded, "{}: {}", each.id, outcome.summary);
+        assert_eq!(
+            outcome.succeeded,
+            known_limit(each),
+            "{}: {}",
+            each.id,
+            outcome.summary
+        );
     }
 }
 

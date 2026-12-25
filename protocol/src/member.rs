@@ -14,6 +14,7 @@
 //! The boss goes first, so that members only reveal themselves to the real boss.
 
 use crate::{
+    boss::{HANDSHAKE_TIMEOUT, PENDING_TIMEOUT},
     channel::Channel,
     event::{Context, Event},
     pake::{starting_point, KeyShare},
@@ -32,10 +33,13 @@ pub struct Member {
 
 enum State {
     /// We said hello. Anyone in the room can answer, so we wait until the real boss does.
-    WaitingForBoss,
+    WaitingForBoss {
+        since: u64,
+    },
     /// The boss is real, and has our proof.
     WaitingForReady {
         boss: Peer,
+        since: u64,
     },
     Open {
         boss: Peer,
@@ -60,7 +64,7 @@ impl Member {
             room,
             my_sid,
             share,
-            state: State::WaitingForBoss,
+            state: State::WaitingForBoss { since: ctx.now },
         };
         let hello = member.hello();
         (member, hello)
@@ -72,7 +76,7 @@ impl Member {
     /// boss ignores hellos it has already seen.
     pub fn hello_again(&self) -> Option<Frame> {
         match self.state {
-            State::WaitingForBoss => Some(self.hello()),
+            State::WaitingForBoss { .. } => Some(self.hello()),
             _ => None,
         }
     }
@@ -93,10 +97,15 @@ impl Member {
 
     pub fn receive(&mut self, from: &Sid, frame: &Frame, ctx: &mut Context) -> Vec<Event> {
         match (std::mem::replace(&mut self.state, State::Closed), frame) {
-            (State::WaitingForBoss, Frame::Reply { share, sealed }) => {
+            (state @ State::WaitingForBoss { .. }, Frame::Reply { share, sealed }) => {
+                // Anyone in the room can send a reply. A bad one is ignored, and we keep waiting.
+                // Otherwise a stranger could keep us from ever reaching the real boss.
+                self.state = state;
                 self.on_reply(from, share, sealed, ctx)
             }
-            (State::WaitingForReady { boss }, Frame::Sealed { sealed }) if boss.sid == *from => {
+            (State::WaitingForReady { boss, .. }, Frame::Sealed { sealed })
+                if boss.sid == *from =>
+            {
                 self.on_ready(boss, sealed)
             }
             (State::Open { boss }, Frame::Sealed { sealed }) if boss.sid == *from => {
@@ -115,18 +124,15 @@ impl Member {
         let State::Open { boss } = &mut self.state else {
             return None;
         };
-        let sealed = boss.channel.seal(&Inner::Text { text: text.into() });
-        Some(Event::Send {
-            to: boss.sid.clone(),
-            frame: Frame::Sealed { sealed },
-        })
+        Some(boss.send(&Inner::Text { text: text.into() }))
     }
 
     /// The relay says that this connection is gone.
     pub fn gone(&mut self, sid: &Sid) -> Vec<Event> {
         match &self.state {
-            State::WaitingForReady { boss } | State::Open { boss } if boss.sid == *sid => {
-                self.close(sid, "the boss disconnected")
+            State::WaitingForReady { boss, .. } | State::Open { boss } if boss.sid == *sid => {
+                self.state = State::Closed;
+                vec![closed(sid, "the boss disconnected")]
             }
             _ => vec![],
         }
@@ -139,10 +145,6 @@ impl Member {
         sealed: &[u8],
         ctx: &mut Context,
     ) -> Vec<Event> {
-        // Anyone in the room can send a reply. A bad one is ignored, and we keep waiting. Otherwise
-        // a stranger could keep us from ever reaching the real boss.
-        self.state = State::WaitingForBoss;
-
         let ends = Ends {
             member: &self.my_sid,
             boss: from,
@@ -176,55 +178,94 @@ impl Member {
             events.extend(ignored(from, "this is not our boss"));
             return events;
         };
+        let mut boss = Peer {
+            sid: from.clone(),
+            character,
+            channel,
+        };
         match ctx.proofs.prove(&session, Role::Member, ctx.rng) {
             Ok(proof) => {
-                let sealed = channel.seal(&Inner::Proof { proof });
-                events.push(Event::Send {
-                    to: from.clone(),
-                    frame: Frame::Sealed { sealed },
-                });
-                let boss = Peer {
-                    sid: from.clone(),
-                    character,
-                    channel,
+                events.push(boss.send(&Inner::Proof { proof }));
+                self.state = State::WaitingForReady {
+                    boss,
+                    since: ctx.now,
                 };
-                self.state = State::WaitingForReady { boss };
             }
-            Err(why) => events.extend(self.close(from, &format!("cannot prove who we are: {why}"))),
+            Err(why) => events.extend(self.close(boss, &format!("cannot prove who we are: {why}"))),
         }
         events
     }
 
     fn on_ready(&mut self, mut boss: Peer, sealed: &[u8]) -> Vec<Event> {
-        let Ok(Inner::Ready) = boss.channel.open(sealed) else {
-            return self.close(&boss.sid, "expected 'ready', got something else");
-        };
-        let event = Event::Open {
-            peer: boss.sid.clone(),
-            character: boss.character.clone(),
-        };
-        self.state = State::Open { boss };
-        vec![event]
+        match boss.channel.open(sealed) {
+            Ok(Inner::Ready) => {
+                let (peer, character) = (boss.sid.clone(), boss.character.clone());
+                self.state = State::Open { boss };
+                vec![Event::Open { peer, character }]
+            }
+            Ok(Inner::Goodbye { why }) => vec![closed(&boss.sid, &why)],
+            _ => self.close(boss, "expected 'ready', got something else"),
+        }
     }
 
     fn on_text(&mut self, mut boss: Peer, sealed: &[u8]) -> Vec<Event> {
-        let Ok(Inner::Text { text }) = boss.channel.open(sealed) else {
-            return self.close(&boss.sid, "a message was repeated, skipped or changed");
-        };
-        let event = Event::Text {
-            peer: boss.sid.clone(),
-            text,
-        };
-        self.state = State::Open { boss };
-        vec![event]
+        match boss.channel.open(sealed) {
+            Ok(Inner::Text { text }) => {
+                let peer = boss.sid.clone();
+                self.state = State::Open { boss };
+                vec![Event::Text { peer, text }]
+            }
+            Ok(Inner::Goodbye { why }) => vec![closed(&boss.sid, &why)],
+            _ => self.close(boss, "a message was repeated, skipped or changed"),
+        }
     }
 
-    fn close(&mut self, peer: &Sid, why: &str) -> Vec<Event> {
+    /// Call this every few seconds, to give up if the boss takes too long.
+    pub fn tick(&mut self, now: u64) -> Vec<Event> {
+        let too_long = match self.state {
+            State::WaitingForBoss { since } => now >= since + HANDSHAKE_TIMEOUT,
+            // The boss may keep us waiting until ESI lists us in the fleet.
+            State::WaitingForReady { since, .. } => {
+                now >= since + HANDSHAKE_TIMEOUT + PENDING_TIMEOUT
+            }
+            State::Open { .. } | State::Closed => false,
+        };
+        if !too_long {
+            return vec![];
+        }
         self.state = State::Closed;
-        vec![Event::Closed {
-            peer: peer.clone(),
-            why: why.into(),
+        vec![Event::GaveUp {
+            why: "the boss did not answer in time".into(),
         }]
+    }
+
+    /// Is this over? If we are still in the fleet: reconnect to try again.
+    pub fn is_closed(&self) -> bool {
+        matches!(self.state, State::Closed)
+    }
+
+    /// End the session, and tell the boss.
+    fn close(&mut self, mut boss: Peer, why: &str) -> Vec<Event> {
+        self.state = State::Closed;
+        let goodbye = boss.send(&Inner::Goodbye { why: why.into() });
+        vec![closed(&boss.sid, why), goodbye]
+    }
+}
+
+impl Peer {
+    fn send(&mut self, inner: &Inner) -> Event {
+        let sealed = self.channel.seal(inner);
+        Event::Send {
+            to: self.sid.clone(),
+            frame: Frame::Sealed { sealed },
+        }
+    }
+}
+
+fn closed(peer: &Sid, why: &str) -> Event {
+    Event::Closed {
+        peer: peer.clone(),
+        why: why.into(),
     }
 }
 

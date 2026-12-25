@@ -209,3 +209,64 @@ fn hello_is_repeated_until_the_boss_answers() {
     both.handshake(&hello);
     assert_eq!(both.member.hello_again(), None);
 }
+
+#[test]
+fn leaving_after_reading_the_reply_counts_as_a_failed_handshake() {
+    let (mut both, hello) = start(&[ALICE, BOB], BOB);
+    both.boss_gets(&hello);
+    both.boss.gone(&sids().1);
+    assert_eq!(both.boss.failed_handshakes, 1);
+}
+
+#[test]
+fn the_member_is_told_when_the_session_is_over() {
+    // Not in the fleet in time.
+    let (mut both, hello) = start(&[ALICE], ALICE);
+    both.handshake(&hello);
+    let events = both.boss.tick(NOW + PENDING_TIMEOUT);
+    let events = both.member_gets(&sent(&events));
+    assert_eq!(closed(&events), Some("not in the fleet, according to ESI"));
+    assert!(both.member.is_closed());
+
+    // Left the fleet.
+    let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+    let events = both.handshake(&hello);
+    both.member_gets(&sent(&events));
+    let events = both.boss.set_members(BTreeSet::from([ALICE]));
+    let events = both.member_gets(&sent(&events));
+    assert_eq!(closed(&events), Some("left the fleet"));
+    assert!(both.member.say("hello?").is_none());
+}
+
+#[test]
+fn the_boss_is_told_when_the_member_closes() {
+    let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+    let events = both.handshake(&hello);
+    both.member_gets(&sent(&events));
+    let events = both.member_gets(&Frame::Sealed {
+        sealed: vec![0; 272],
+    });
+    assert!(closed(&both.boss_gets(&sent(&events))).is_some());
+    assert_eq!(both.boss.connected().count(), 0);
+}
+
+#[test]
+fn a_member_does_not_wait_forever() {
+    // No answer at all.
+    let (mut both, _) = start(&[ALICE, BOB], ALICE);
+    assert!(both.member.tick(NOW + HANDSHAKE_TIMEOUT - 1).is_empty());
+    let events = both.member.tick(NOW + HANDSHAKE_TIMEOUT);
+    assert!(matches!(events[..], [Event::GaveUp { .. }]));
+    assert!(both.member.is_closed());
+    assert_eq!(both.member.hello_again(), None);
+
+    // The boss is real, but then goes quiet.
+    let (mut both, hello) = start(&[ALICE], ALICE);
+    both.handshake(&hello);
+    let deadline = NOW + HANDSHAKE_TIMEOUT + PENDING_TIMEOUT;
+    assert!(both.member.tick(deadline - 1).is_empty());
+    assert!(matches!(
+        both.member.tick(deadline)[..],
+        [Event::GaveUp { .. }]
+    ));
+}
