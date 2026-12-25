@@ -4,8 +4,10 @@
 //!
 //! 1. [`gq`]: prove you hold a signature without showing it
 //! 2. [`proof`]: use that to prove which EVE character you are
+//! 3. [`pake`]: agree on a secret key, without revealing who the boss is
 
 pub mod encoding;
 pub mod gq;
 pub mod keys;
+pub mod pake;
 pub mod proof;
