@@ -18,11 +18,13 @@ mod wrong_tokens;
 
 use crate::{
     cast::Cast,
+    dice::Dice,
     protections::Protections,
-    story::{Story, Tone},
+    story::{Step, Story, Tone},
 };
 use attacker::edit;
 use eve_proof_of_identity::identity::Check;
+use rand_core::{OsRng, RngCore};
 use scene::{Scene, SECRET_ORDER};
 use serde::Serialize;
 
@@ -93,7 +95,6 @@ impl Attack {
     }
 }
 
-#[derive(Serialize)]
 pub struct Outcome {
     pub succeeded: bool,
     pub summary: String,
@@ -106,8 +107,9 @@ pub fn run(
     cast: &Cast,
     protections: Protections,
     now: u64,
+    dice: Dice,
 ) -> Result<Outcome, String> {
-    let mut scene = Scene::new(cast, protections, now)?;
+    let mut scene = Scene::new(cast, protections, now, dice)?;
     let attempt = (attack.run)(&mut scene);
 
     let (tone, title) = match attempt {
@@ -122,4 +124,41 @@ pub fn run(
         leaks: scene.stage.story.leaks(cast),
         story: scene.stage.story,
     })
+}
+
+/// An attack against the real protocol, and how it would have gone on without the guard.
+#[derive(Serialize)]
+pub struct Told {
+    pub succeeded: bool,
+    pub story: Story,
+    pub what_if: Option<WhatIf>,
+}
+
+/// What would have happened instead, if nothing stopped the attack.
+#[derive(Serialize)]
+pub struct WhatIf {
+    /// Everything before this step is the same. These steps come in the place of the others.
+    pub from: usize,
+    pub steps: Vec<Step>,
+}
+
+pub fn tell(attack: &Attack, cast: &Cast, now: u64) -> Result<Told, String> {
+    let seed = OsRng.next_u64();
+    let Outcome { succeeded, story, .. } =
+        run(attack, cast, Protections::default(), now, Dice::new(seed))?;
+    let what_if = match attack.without_guard() {
+        Some(protections) => Some(what_if(run(attack, cast, protections, now, Dice::new(seed))?)),
+        None => None,
+    };
+    Ok(Told { succeeded, story, what_if })
+}
+
+fn what_if(outcome: Outcome) -> WhatIf {
+    let mut steps = outcome.story.steps;
+    let from = steps.iter().position(|step| step.gap.is_some());
+    let from = from.expect("the guard is missed somewhere");
+    if let Some(end) = steps.last_mut().filter(|step| step.tone == Tone::GotThrough) {
+        end.title = "The attacker would have got through".into();
+    }
+    WhatIf { from, steps: steps.split_off(from) }
 }

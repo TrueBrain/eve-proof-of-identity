@@ -2,24 +2,30 @@
 //!
 //! A real one would be a WebSocket server around this same code, with rate limits.
 
+use crate::dice::Dice;
 use eve_proof_of_identity::{
     encoding::b64,
     messages::{FromRelay, Sid, ToRelay},
 };
-use rand_core::{OsRng, RngCore};
+use rand_core::RngCore;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct Relay {
     /// Every connection, and the room it is in.
     connections: BTreeMap<Sid, Option<String>>,
+    dice: Dice,
 }
 
 impl Relay {
+    pub fn new(dice: Dice) -> Relay {
+        Relay { dice, ..Relay::default() }
+    }
+
     /// Someone connects. They get a random name, so nobody can take someone else's.
     pub fn connect(&mut self) -> FromRelay {
         let mut random = [0; 9];
-        OsRng.fill_bytes(&mut random);
+        self.dice.fill_bytes(&mut random);
         let sid = b64(random);
         self.connections.insert(sid.clone(), None);
         FromRelay::Welcome { sid }

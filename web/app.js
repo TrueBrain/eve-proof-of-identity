@@ -5,7 +5,7 @@ import { CALLBACK_URL, CALLBACK_URLS, CLIENT_ID, IDENTITY_SCOPES } from "./confi
 import { h } from "./html.js";
 import * as player from "./player.js";
 import * as sso from "./sso.js";
-import { canSwitchOff, guardName } from "./words.js";
+import { guardName } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,8 +13,8 @@ let simulator = null; // null: not enough characters yet
 let attackGroups = [];
 let fleetStory = { lanes: [], steps: [] };
 let fleetLeaks = [];
-const outcomes = new Map(); // of the attacks, see outcomeOf()
-let watching = null; // the open attack: { attack, isProtected }
+const told = new Map(); // the attacks that were carried out, by ID
+let watching = null; // the attack on the stage
 
 const source = () => document.querySelector("[name=source]:checked").value;
 const tab = () => document.querySelector("[name=tab]:checked").value;
@@ -27,7 +27,7 @@ let draft = {};
 async function restart() {
   fleetStory = { lanes: [], steps: [] };
   fleetLeaks = [];
-  outcomes.clear();
+  told.clear();
   watching = null;
   draft = { text: "Align to the gate", speaker: null, boss: null, members: null };
   simulator?.free();
@@ -41,8 +41,9 @@ async function restart() {
       simulator = Simulator.real(await sso.fetchKeys(), CLIENT_ID, tokens);
     }
   } finally {
-    showTab();
+    openTab();
   }
+  carryOutAll(simulator);
 }
 
 const identityTokens = () => sso.characters().map((character) => character.identityToken);
@@ -139,75 +140,84 @@ function leakReport(leaks) {
 
 // --- Attacks ---
 
-// Every attack comes in two versions: with everything in place, and without what stops it.
-const outcomeOf = (attack, isProtected) => outcomes.get(`${attack.id} ${isProtected}`);
-
-function runAttack(attack, isProtected) {
-  outcomes.set(`${attack.id} ${isProtected}`, JSON.parse(simulator.attack(attack.id, isProtected)));
+/** Carry out an attack, once. */
+function carryOut(attack) {
+  if (!told.has(attack.id)) told.set(attack.id, JSON.parse(simulator.attack(attack.id)));
+  return told.get(attack.id);
 }
 
-async function openAttack(attack) {
-  await keepTokensFresh();
-  runAttack(attack, true);
-  if (canSwitchOff(attack)) runAttack(attack, false);
-  watch(attack, true);
+/** All of them, to show how they end. One at a time, so the page keeps responding. */
+async function carryOutAll(mine) {
+  for (const attack of attackGroups.flatMap((group) => group.attacks)) {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    if (!mine || simulator !== mine) return;
+    try {
+      carryOut(attack);
+    } catch {
+      return; // Whoever clicks on it gets to see why.
+    }
+    markAttacks();
+  }
 }
 
-/** Play one version of an attack. */
-function watch(attack, isProtected) {
-  watching = { attack, isProtected };
+function watch(attack) {
+  carryOut(attack);
+  watching = attack;
   showTab(0);
-  draw();
-  document.querySelector(".open").scrollIntoView({ block: "nearest" });
+  $("brief").scrollIntoView({ block: "nearest" });
 }
 
-function closeAttack() {
-  watching = null;
-  showTab();
-  draw();
+/** One story: how the attack is stopped, and then how it would have gone on without the guard. */
+function storyOf(attack) {
+  const { story, what_if } = carryOut(attack);
+  if (!what_if) return story;
+  const guard = h("mark", {}, guardName(attack));
+  const isStopped = story.steps.slice(what_if.from).map((step) => ({ ...step, branch: "real" }));
+  const goesOn = what_if.steps.map((step) => ({ ...step, branch: "what-if" }));
+  isStopped[0].heading = ["With the ", guard, ", it stops here:"];
+  goesOn[0].heading = ["Without the ", guard.cloneNode(true), ", this would happen instead:"];
+  return { ...story, steps: [...story.steps.slice(0, what_if.from), ...isStopped, ...goesOn] };
 }
 
-async function tryAll() {
-  await keepTokensFresh();
-  attackGroups.flatMap((group) => group.attacks).forEach((attack) => runAttack(attack, true));
-  closeAttack();
-}
+// The list and the texts are made once. After that nothing moves: only the marks change.
 
-const verdict = ({ succeeded }) => succeeded
-  ? h("span", { class: "verdict got-through" }, "Got through")
-  : h("span", { class: "verdict" }, "Stopped");
+const attackRows = new Map();
+const attackTexts = new Map();
 
-function drawAttacks() {
+function createAttacks() {
   let number = 0;
-  const item = (attack) => {
-    const isOpen = watching?.attack.id === attack.id;
-    const outcome = outcomeOf(attack, true);
-    return h("li", { class: isOpen ? "open" : "" },
-      h("button", { class: "attack", "aria-expanded": String(isOpen),
-        onclick: () => (isOpen ? closeAttack() : attempt(() => openAttack(attack))) },
-        h("span", {}, `${++number}. ${attack.title}`), outcome && verdict(outcome)),
-      isOpen && h("div", { class: "attack-body" },
-        h("p", {}, attack.story),
-        h("h3", {}, "What stops it: ", guardName(attack)),
-        h("p", {}, attack.protection),
-        h("h3", {}, "See what happens"),
-        canSwitchOff(attack)
-          ? [version(attack, true, `With the ${guardName(attack)}`), version(attack, false, `Without the ${guardName(attack)}`)]
-          : version(attack, true, "Play again")));
+  const row = (attack) => {
+    const button = h("button", { class: "attack", onclick: () => attempt(() => watch(attack)) },
+      h("span", {}, `${++number}. ${attack.title}`), h("span", { class: "verdict" }, "…"));
+    attackRows.set(attack.id, button);
+    return h("li", {}, button);
   };
-  $("attacks").replaceChildren(
-    h("p", { class: "quiet" }, "All of these are really carried out, against the same code that your fleet uses."),
-    h("button", { onclick: () => attempt(tryAll) }, "Try them all"),
-    ...attackGroups.map((group) => h("section", {},
-      h("h2", {}, group.title),
-      h("ol", { class: "attacks" }, group.attacks.map(item)))));
+  $("attacks").replaceChildren(...attackGroups.map((group) => h("section", {},
+    h("h2", {}, group.title), h("ol", {}, group.attacks.map(row)))));
+
+  // All texts are in the same place, so there is always room for the longest one.
+  $("brief").replaceChildren(...attackGroups.flatMap((group) => group.attacks).map((attack) => {
+    const isStopped = attack.guard.kind !== "nothing";
+    const text = h("article", {},
+      h("div", {}, h("h2", {}, attack.title), h("p", {}, attack.story)),
+      h("div", { class: "guard" },
+        h("h2", {}, isStopped ? ["What stops it: ", h("mark", {}, guardName(attack))] : "Nothing stops this"),
+        h("p", {}, attack.protection)));
+    attackTexts.set(attack.id, text);
+    return text;
+  }));
 }
 
-function version(attack, isProtected, title) {
-  const outcome = outcomeOf(attack, isProtected);
-  return h("button", { class: "version", "aria-pressed": String(watching.isProtected === isProtected),
-    onclick: () => watch(attack, isProtected) },
-    h("strong", {}, title), verdict(outcome), h("span", { class: "summary" }, outcome.summary));
+function markAttacks() {
+  for (const [id, button] of attackRows) {
+    const isCurrent = watching?.id === id;
+    button.setAttribute("aria-pressed", String(isCurrent));
+    attackTexts.get(id).classList.toggle("current", isCurrent);
+    const verdict = button.querySelector(".verdict");
+    const succeeded = told.get(id)?.succeeded;
+    verdict.textContent = { true: "Got through", false: "Stopped" }[succeeded] ?? "…";
+    verdict.classList.toggle("got-through", succeeded === true);
+  }
 }
 
 // --- EVE characters ---
@@ -255,24 +265,24 @@ function draw() {
   drawLogin();
   $("tabs").hidden = !simulator;
   $("fleet").hidden = !simulator || tab() !== "fleet";
-  $("attacks").hidden = !simulator || tab() !== "attacks";
+  $("attacks").hidden = $("brief").hidden = !simulator || tab() !== "attacks";
   if (simulator) {
     drawFleet();
-    drawAttacks();
+    markAttacks();
   }
 }
 
 /** Show the story that belongs to the tab. `from`: how many of its steps to show right away. */
 function showTab(from = Infinity) {
   const isFleet = tab() === "fleet";
-  const attack = isFleet ? null : watching;
-  const story = isFleet ? fleetStory : attack ? outcomeOf(attack.attack, attack.isProtected).story : { lanes: [], steps: [] };
   player.setEmptyText(!simulator ? (sso.characters().length < 2 ? "Log in with two characters to begin." : "Not ready yet.")
-    : isFleet ? "Start the relay to begin."
-    : "Pick an attack, and see how far it gets.");
-  player.setWarning(attack && !attack.isProtected
-    ? `This is without the ${guardName(attack.attack)}, to see what it is for. The real protocol always has it.` : "");
-  player.show(story, from);
+    : isFleet ? "Start the relay to begin." : "");
+  player.show(isFleet ? fleetStory : watching ? storyOf(watching) : { lanes: [], steps: [] }, from);
+}
+
+function openTab() {
+  if (simulator && tab() === "attacks" && !watching) watch(attackGroups[0].attacks[0]);
+  else showTab();
 }
 
 /** Do something, and tell the user if it goes wrong. One thing at a time: a refresh token may only
@@ -298,12 +308,13 @@ document.querySelectorAll("[name=source]").forEach((input) => {
   input.onchange = () => attempt(restart);
 });
 document.querySelectorAll("[name=tab]").forEach((input) => {
-  input.onchange = () => { showTab(); draw(); };
+  input.onchange = () => attempt(openTab);
 });
 $("toast").onclick = () => ($("toast").hidden = true);
 
 await init();
 attackGroups = JSON.parse(listAttacks());
+createAttacks();
 await attempt(async () => {
   try {
     if (await sso.finishLogin()) document.querySelector("[name=source][value=eve]").checked = true;

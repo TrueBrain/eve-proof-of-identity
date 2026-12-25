@@ -70,9 +70,7 @@ pub const TOKEN_FROM_ANOTHER_APP: Attack = Attack {
     id: "token-from-another-app",
     title: "A token from another EVE app",
     story: "The member also logged in to another EVE app, run by the attacker. So the attacker \
-            has a token of that member, really signed by CCP, and uses it to pass for them. (To \
-            make this work with real characters too, it is the boss's app here that has another \
-            client ID.)",
+            has a token of that member that is really signed by CCP.",
     guard: Guard::Check(Check::ClientId),
     protection:
         "Every token says which app it was made for. The boss only accepts tokens that were \
@@ -82,6 +80,7 @@ pub const TOKEN_FROM_ANOTHER_APP: Attack = Attack {
 
 fn token_from_another_app(scene: &mut Scene) -> Attempt {
     scene.outside_attacker();
+    // To make this work with real characters too, it is the boss's app that has another client ID.
     let boss_sid = scene.start_boss_with(|boss| boss.client_id = "another-client-id".into());
     let mut to_boss = scene.hello_to_boss(&boss_sid, &scene.right_room())?;
     let token = scene.proofs(scene.member.id);

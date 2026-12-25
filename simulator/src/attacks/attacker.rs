@@ -16,7 +16,6 @@ use eve_proof_of_identity::{
     messages::{Frame, Inner, Sid},
     room::Room,
 };
-use rand_core::OsRng;
 use serde_json::Value;
 
 /// A handshake with the boss, in which the attacker plays the member.
@@ -59,7 +58,7 @@ impl Scene<'_> {
     pub fn hello_to_boss(&mut self, boss_sid: &Sid, room: &Room) -> Result<WithBoss, String> {
         let sid = self.stage.connect(&self.attacker_lane(), room);
         let start = starting_point(&room.secret, &room.id, sid.as_bytes());
-        let share = KeyShare::new(&start, &mut OsRng);
+        let share = KeyShare::new(&start, &mut self.stage.dice);
         let mut hello = message::hello(sid.clone(), Frame::Hello { share: share.public.to_vec() });
         hello.title = "The attacker says hello".into();
         hello.explain = "To the boss, this looks like any other member.".into();
@@ -104,7 +103,7 @@ impl Scene<'_> {
         session: &SessionId,
         role: Role,
     ) -> Result<String, String> {
-        proofs.prove(session, role, &mut OsRng)
+        proofs.prove(session, role, &mut self.stage.dice.clone())
     }
 
     /// Send a proof to the boss. Fails if the boss does not let us in.
@@ -159,7 +158,7 @@ impl Scene<'_> {
         let room = self.right_room();
         let sid = self.stage.connect(&self.attacker_lane(), &room);
         let start = starting_point(&room.secret, &room.id, member_sid.as_bytes());
-        let share = KeyShare::new(&start, &mut OsRng);
+        let share = KeyShare::new(&start, &mut self.stage.dice);
         let Frame::Hello { share: theirs } = &hello.frame else {
             unreachable!("this is a hello");
         };

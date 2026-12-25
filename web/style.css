@@ -3,6 +3,7 @@
   --ground: #11151b;
   --panel: #181e26;
   --raised: #222a35;
+  --selected: #2b3543;
   --line: #333e4c;
   --ink: #e9e6dd;
   --quiet: #98a3b0;
@@ -45,7 +46,7 @@ small, .quiet { color: var(--quiet); font-size: 13px; font-weight: 400; }
 p { margin: 0 0 10px; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 
-main { display: grid; grid-template-columns: 330px minmax(420px, 1fr) 380px; min-height: 0; }
+main { display: grid; grid-template: auto minmax(0, 1fr) / 340px minmax(420px, 1fr) 380px; min-height: 0; }
 main > section { overflow-y: auto; min-width: 0; }
 
 /* Buttons and fields */
@@ -75,8 +76,8 @@ input { accent-color: var(--boss); }
 
 /* Left: the controls */
 
-#controls { padding: 16px; border-right: 1px solid var(--line); }
-#controls > *, #fleet > *, #attacks > * { margin-bottom: 20px; }
+#controls { grid-row: 1 / 3; padding: 16px; border-right: 1px solid var(--line); }
+#controls > *, #fleet > * { margin-bottom: 20px; }
 .people li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .people small { display: block; }
 .people .buttons { margin: 0; gap: 4px; }
@@ -92,23 +93,30 @@ form input { flex: 1; min-width: 0; }
 .characters li { padding: 10px 0; border-top: 1px solid var(--line); }
 .characters .buttons { justify-content: space-between; }
 
-.attacks > li { border-top: 1px solid var(--line); }
-.attack { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border: 0; background: none; text-align: left; }
-.open .attack { font-weight: 600; }
-.attack-body { padding: 2px 4px 14px; }
-.attack-body h3 { margin: 14px 0 4px; }
-.verdict { flex: none; padding: 0 8px; border: 1px solid var(--quiet); border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#attacks section { margin-bottom: 11px; }
+#attacks h2 { margin: 0; line-height: 26px; font-size: 14px; }
+.attack { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; height: 33px; padding: 0 8px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+.attack:hover { background: #1d242e; }
+.attack[aria-pressed="true"] { background: var(--selected); box-shadow: inset 3px 0 var(--ink); }
+.verdict { flex: none; padding: 0 8px; border: 1px solid var(--quiet); border-radius: 10px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
 .verdict.got-through { background: var(--attacker); border-color: var(--attacker); color: #1a1230; }
-.version { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; width: 100%; margin-top: 6px; padding: 8px 10px; background: none; text-align: left; }
-.version[aria-pressed="true"] { background: var(--raised); border-color: var(--ink); }
-.version .summary { grid-column: 1 / -1; color: var(--quiet); font-size: 13px; }
+
+/* Above the stage: what an attack is about. All of them on top of each other, so the height never changes. */
+
+#brief { grid-column: 2 / -1; display: grid; border-bottom: 1px solid var(--line); }
+#brief article { grid-area: 1 / 1; display: grid; grid-template-columns: 1fr 1fr; visibility: hidden; }
+#brief article.current { visibility: visible; }
+#brief article > div { padding: 10px 20px; }
+#brief h2 { margin: 0 0 2px; font-size: 18px; }
+#brief p { margin: 0; }
+#brief .guard { background: var(--raised); }
+/* What stops an attack looks the same everywhere. */
+mark { padding: 1px 8px; border-radius: 5px; background: var(--ink); color: var(--ground); font-weight: 600; }
 
 /* Middle: who sends what to whom */
 
 #stage { display: flex; flex-direction: column; background: var(--panel); scroll-padding: 130px 0 70px; }
-#top { position: sticky; top: 0; z-index: 2; background: var(--panel); }
-#warning { margin: 0; padding: 6px 16px; background: var(--ink); color: var(--ground); font-size: 14px; font-weight: 600; }
-#lanes { display: flex; border-bottom: 1px solid var(--line); }
+#lanes { position: sticky; top: 0; z-index: 2; display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
 .lane { flex: 1 1 0; min-width: 0; padding: 10px 4px; text-align: center; border-top: 3px solid var(--member); overflow-wrap: anywhere; }
 .lane span, .lane code { display: block; color: var(--quiet); font-size: 12px; }
 .lane code { min-height: 18px; font-family: var(--mono); }
@@ -123,7 +131,7 @@ form input { flex: 1; min-width: 0; }
 .step { position: relative; display: block; width: 100%; height: 46px; padding: 0; border: 0; border-radius: 0; background: none; --tone: var(--quiet); }
 .step.by-attacker { --tone: var(--attacker); }
 .step:hover { background: #1d242e; }
-.step.selected { background: var(--raised); }
+.step.selected { background: var(--selected); }
 .step:focus-visible { outline-offset: -2px; }
 .step i { position: absolute; }
 /* A column per lane, with a line in the middle. */
@@ -151,12 +159,22 @@ form input { flex: 1; min-width: 0; }
 .step.let_through .dot, .step.refused .dot { bottom: 7px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; transform: none; color: var(--panel); font: 700 12px/18px system-ui, sans-serif; text-align: center; }
 .step.let_through .label, .step.refused .label { margin-left: 14px; }
 .step.let_through .label.to-left, .step.refused .label.to-left { margin: 0 14px 0 0; }
-.gap { margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: var(--ink); color: var(--ground); font-size: 12px; }
 .gap-explained { padding: 8px 12px; border-radius: 5px; background: var(--ink); color: var(--ground); }
 /* The end of an attack. */
-.step.stopped, .step.got_through { height: 40px; font-weight: 600; text-align: center; border-top: 1px solid var(--line); }
+.step.stopped, .step.got_through { height: auto; padding: 7px 16px; text-align: center; border-top: 1px solid var(--line); }
+.step.stopped strong, .step.stopped span, .step.got_through strong, .step.got_through span { display: block; }
+.step.stopped span, .step.got_through span { font-size: 13px; }
+.step.stopped { background: var(--raised); }
 .step.got_through { background: var(--attacker); color: #1a1230; }
-.gap { text-shadow: none; }
+/* Where the story splits: what the guard does, and what would happen in its place. */
+.heading { margin: 0; padding: 8px 20px; border-top: 1px solid var(--quiet); background: var(--raised); font-weight: 600; }
+.real, .what-if { position: relative; }
+.real::before, .what-if::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 5px; background: var(--ink); pointer-events: none; }
+.what-if::before { background: repeating-linear-gradient(var(--ink) 0 6px, transparent 6px 12px); }
+.what-if { background: repeating-linear-gradient(135deg, #ffffff0a 0 6px, transparent 6px 14px); }
+.what-if .heading mark { background: none; box-shadow: inset 0 0 0 1px var(--quiet); color: var(--ink); text-decoration: line-through; }
+.real { transition: opacity 0.3s; }
+.in-what-if .real { opacity: 0.35; }
 
 #player { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--ground); border-top: 1px solid var(--line); }
 #legend { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: 8px; font-size: 13px; }
@@ -193,12 +211,14 @@ dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
   body { height: auto; }
   header { flex-wrap: wrap; }
   header p { flex-basis: 100%; order: 1; }
-  main { grid-template-columns: 300px minmax(0, 1fr); }
+  main { grid-template: auto / 340px minmax(0, 1fr); }
   #detail { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 720px) {
-  main { grid-template-columns: minmax(0, 1fr); }
-  #controls { border-right: 0; }
+  main { grid-template: auto / minmax(0, 1fr); }
+  #controls { grid-row: auto; border-right: 0; }
+  #brief { grid-column: 1; }
+  #brief article { grid-template: auto 1fr / 1fr; }
   #stage { min-height: 300px; }
   .label { font-size: 13px; }
 }

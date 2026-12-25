@@ -1,6 +1,6 @@
 //! What the web page can call. Everything goes in and out as JSON.
 
-use crate::{attacks, cast::Cast, protections::Protections, simulation::Simulation};
+use crate::{attacks, cast::Cast, simulation::Simulation};
 use serde::Deserialize;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
@@ -50,18 +50,12 @@ impl Simulator {
     }
 
     /// Run an attack, on a stage of its own. It does not touch the fleet you are playing with.
-    /// `is_protected`: with everything in place, or without the one thing that stops this attack.
-    pub fn attack(&self, id: &str, is_protected: bool) -> Json {
+    /// See [`attacks::Told`].
+    pub fn attack(&self, id: &str) -> Json {
         let attack = attacks::all().find(|attack| attack.id == id);
         let attack = attack.ok_or_else(|| error("no such attack".into()))?;
-        let protections = match is_protected {
-            true => Some(Protections::default()),
-            false => attack.without_guard(),
-        };
-        let protections = protections.ok_or_else(|| error("cannot be switched off".into()))?;
-        let cast = &self.simulation.cast;
-        let outcome = attacks::run(attack, cast, protections, now()).map_err(error)?;
-        Ok(json!(outcome).to_string())
+        let told = attacks::tell(attack, &self.simulation.cast, now()).map_err(error)?;
+        Ok(json!(told).to_string())
     }
 }
 

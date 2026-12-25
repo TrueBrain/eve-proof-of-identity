@@ -2,8 +2,9 @@
 
 use eve_proof_of_identity::{encoding::b64, identity::Character};
 use eve_proof_of_identity_simulator::{
-    attacks::{all, run, Attack, Guard, Outcome},
+    attacks::{all, run, tell, Attack, Guard, Outcome},
     cast::Cast,
+    dice::Dice,
     protections::Protections,
     stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP},
     story::Tone,
@@ -13,7 +14,7 @@ use std::collections::BTreeSet;
 const NOW: u64 = 1_800_000_000;
 
 fn attack(attack: &Attack, protections: Protections) -> Outcome {
-    run(attack, &Cast::simulated(), protections, NOW).unwrap()
+    run(attack, &Cast::simulated(), protections, NOW, Dice::default()).unwrap()
 }
 
 /// This one works as soon as PAKE is switched off.
@@ -100,6 +101,27 @@ fn the_story_shows_where_the_missing_guard_would_have_stopped_it() {
     }
 }
 
+/// The page shows this as one story that splits, so up to there it has to be the same.
+#[test]
+fn the_guard_makes_the_only_difference() {
+    let cast = Cast::simulated();
+    for each in all() {
+        let told = tell(each, &cast, NOW).unwrap();
+        assert_eq!(told.what_if.is_some(), each.without_guard().is_some(), "{}", each.id);
+        let Some(protections) = each.without_guard() else {
+            continue;
+        };
+        let real = run(each, &cast, Protections::default(), NOW, Dice::new(1)).unwrap().story.steps;
+        let other = run(each, &cast, protections, NOW, Dice::new(1)).unwrap().story.steps;
+        let from = told.what_if.unwrap().from;
+        for (a, b) in real.iter().zip(&other).take(from) {
+            assert_eq!((&a.title, &a.from, &a.to), (&b.title, &b.from, &b.to), "{}", each.id);
+        }
+        assert_ne!(real[from].title, other[from].title, "{}", each.id);
+        assert!(real[from..].iter().any(|step| step.tone == Tone::Refused), "{}", each.id);
+    }
+}
+
 #[test]
 fn no_attack_makes_anything_leak_in_the_open() {
     for each in all() {
@@ -127,10 +149,10 @@ fn it_is_the_same_with_two_characters_that_logged_in() {
     assert!(Cast::real(&jwks.to_string(), "other-app", tokens.to_vec(), NOW).is_err());
 
     for each in all() {
-        let outcome = run(each, &cast, Protections::default(), NOW).unwrap();
+        let outcome = run(each, &cast, Protections::default(), NOW, Dice::default()).unwrap();
         assert_eq!(outcome.succeeded, known_limit(each), "{}: {}", each.id, outcome.summary);
         if let Some(protections) = without_guard(each, true) {
-            let outcome = run(each, &cast, protections, NOW).unwrap();
+            let outcome = run(each, &cast, protections, NOW, Dice::default()).unwrap();
             assert!(outcome.succeeded, "{}: {}", each.id, outcome.summary);
         }
     }

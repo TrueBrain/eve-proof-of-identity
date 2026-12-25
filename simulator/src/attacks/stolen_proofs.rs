@@ -65,8 +65,7 @@ pub const SEND_PROOF_BACK: Attack = Attack {
     id: "send-proof-back",
     title: "Send the boss's proof back",
     story: "The attacker has no token at all. It says hello, receives the boss's proof, and \
-            sends that same proof back as its own. The session is right, and so is CCP's \
-            signature.",
+            sends that same proof back as its own.",
     guard: Guard::Check(Check::Role),
     protection:
         "Every proof says in which role it was made. The boss wants to see one from a member, \
@@ -86,13 +85,12 @@ fn send_proof_back(scene: &mut Scene) -> Attempt {
 pub const RELAY_IN_THE_MIDDLE: Attack = Attack {
     id: "relay-in-the-middle",
     title: "Relay in the middle",
-    story: "A malicious relay, which already knows who the boss is, swaps the key shares for its \
-            own. It does one handshake with the boss and one with the member, and passes on the \
-            proofs.",
+    story: "A relay that knows who the boss is does one handshake with the boss and one with the \
+            member, and passes on the proofs.",
     guard: Guard::Check(Check::Session),
     protection:
-        "With a relay in the middle there are two sessions: one with the boss, and one with \
-         the member. A proof that was made for the one is worthless in the other.",
+        "That makes two sessions: one with the boss, and one with the member. A proof that \
+            was made for the one is worthless in the other.",
     run: relay_in_the_middle,
 };
 

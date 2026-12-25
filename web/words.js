@@ -15,6 +15,3 @@ const OTHERS = { fleet: "Fleet check", pake: "PAKE", encryption: "Encryption", n
 
 /** What stops this attack. */
 export const guardName = ({ guard }) => CHECKS[guard.check] ?? OTHERS[guard.kind];
-
-/** Can we show what happens without it? */
-export const canSwitchOff = ({ guard }) => guard.kind !== "encryption" && guard.kind !== "nothing";

@@ -8,9 +8,8 @@ pub const GROUP: Group =
 pub const FISH_FOR_BOSS: Attack = Attack {
     id: "fish-for-boss",
     title: "Relay fishes for the boss",
-    story: "The boss proves who they are to anyone who says hello. A malicious relay does just \
-            that, to find out who is behind the connection. It does not know who the boss is, so \
-            it guesses.",
+    story: "A malicious relay says hello to the boss, to find out who is behind the connection. \
+            It has to guess who the boss is.",
     guard: Guard::Pake,
     protection: "The boss's answer can only be decrypted by someone who knows who the boss is. A \
                  wrong guess gives no hint at all.",
@@ -28,14 +27,11 @@ fn fish_for_boss(scene: &mut Scene) -> Attempt {
 pub const GUESS_THE_BOSS: Attack = Attack {
     id: "guess-the-boss",
     title: "Relay guesses the boss right",
-    story:
-        "This time the relay already has a hunch, and it is right. This is a known limit: whoever \
-            already knows the fleet and its boss can get this confirmed, and read the payload of \
-            the boss's token.",
+    story: "The relay already has a hunch who the boss is, and it is right. So it can say hello, \
+            and read the payload of the boss's token.",
     guard: Guard::Nothing,
-    protection: "This is also how members recognise their boss, so it has to work. The relay now \
-         knows for sure, and has seen the payload of the boss's token. It cannot pass for the \
-         boss with that.",
+    protection: "A known limit, as this is also how members recognise their boss. The relay still \
+            cannot pass for the boss with what it learned.",
     run: guess_the_boss,
 };
 

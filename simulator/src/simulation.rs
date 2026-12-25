@@ -2,6 +2,7 @@
 
 use crate::{
     cast::Cast,
+    dice::Dice,
     protections::{Protections, WeakenedProofs},
     stage::{message::hello, App, Stage},
     stand_ins::esi::Esi,
@@ -39,7 +40,7 @@ pub enum Action {
 
 impl Simulation {
     pub fn new(cast: Cast, now: u64) -> Simulation {
-        let stage = Stage::new(now);
+        let stage = Stage::new(now, Dice::default());
         Simulation { cast, stage, esi: None, relay_is_on: false, ahead: 0 }
     }
 

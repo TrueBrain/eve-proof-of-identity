@@ -33,12 +33,6 @@ export function setEmptyText(text) {
   $("empty").textContent = text;
 }
 
-/** Above the lanes, for a story that is not how it normally goes. */
-export function setWarning(text) {
-  $("warning").textContent = text;
-  $("warning").hidden = !text;
-}
-
 // --- Playing ---
 
 function goOn() {
@@ -49,7 +43,8 @@ function goOn() {
 function play() {
   clearTimeout(timer);
   if (!next()) return;
-  timer = setTimeout(play, 650);
+  // Give people time to read what comes next, where the story splits.
+  timer = setTimeout(play, story.steps[shown].heading ? 2000 : 650);
 }
 
 function next() {
@@ -106,12 +101,17 @@ function drawLanes() {
  *
  *  Shapes and purple tell who does it, red and green how it went. */
 function row(step, index) {
+  const heading = step.heading && h("p", { class: "heading" }, step.heading);
+  return h("li", { class: step.branch ?? "" }, heading, stepButton(step, index));
+}
+
+function stepButton(step, index) {
   const from = laneIndex(step.from);
   const to = step.to.map(laneIndex);
   const classes = ["step", step.tone, to.length ? "message" : "action", isAttacker(step.from) ? "by-attacker" : ""];
   const attributes = { class: classes.join(" "), onclick: () => { pause(); select(index); } };
   if (step.tone === "stopped" || step.tone === "got_through") {
-    return h("li", {}, h("button", attributes, step.title));
+    return h("button", attributes, h("strong", {}, step.title), h("span", {}, step.explain));
   }
 
   const parts = story.lanes.map((lane, i) => {
@@ -146,7 +146,7 @@ function row(step, index) {
   parts.push(dot);
 
   // The text starts at the sender, and goes to the side with the most room.
-  const label = h("span", { class: "label" }, step.title, step.gap && h("b", { class: "gap" }, "would have stopped here"));
+  const label = h("span", { class: "label" }, step.title);
   if (middle(from) <= 50) label.style.left = `${middle(from)}%`;
   else {
     label.style.right = `${100 - middle(from)}%`;
@@ -154,7 +154,7 @@ function row(step, index) {
   }
   parts.push(label);
 
-  return h("li", {}, h("button", attributes, parts));
+  return h("button", attributes, parts);
 }
 
 function select(index) {
@@ -165,7 +165,8 @@ function select(index) {
 
 function update() {
   drawLanes();
-  [...$("steps").children].forEach((item, i) => item.firstChild.classList.toggle("selected", i === selected));
+  [...$("steps").children].forEach((item, i) => item.lastChild.classList.toggle("selected", i === selected));
+  $("steps").classList.toggle("in-what-if", story.steps[selected]?.branch === "what-if");
   const total = story.steps.length;
   $("empty").hidden = total > 0;
   $("lanes").hidden = $("player").hidden = total === 0;
@@ -214,7 +215,9 @@ function drawDetail(step) {
 
 /** Everything a lane learned, up to the selected step. */
 function factsOf(lane) {
-  const steps = story.steps.slice(0, selected + 1).filter((step) => step.from === lane);
+  const isWhatIf = story.steps[selected]?.branch === "what-if";
+  const steps = story.steps.slice(0, selected + 1)
+    .filter((step) => step.from === lane && !(isWhatIf && step.branch === "real"));
   return new Map(steps.flatMap((step) => step.facts));
 }
 

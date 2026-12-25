@@ -2,6 +2,7 @@
 
 use crate::{
     cast::Cast,
+    dice::Dice,
     protections::{Protections, WeakenedProofs},
     stage::{Message, Stage},
     story::{lane_of, LaneRole, ATTACKER, RELAY},
@@ -22,6 +23,7 @@ pub struct Scene<'a> {
     pub stage: Stage,
     pub fleet_id: u64,
     pub fleet: BTreeSet<CharacterId>,
+    room: Room,
     pub boss: Character,
     /// The member under attack.
     pub member: Character,
@@ -30,16 +32,23 @@ pub struct Scene<'a> {
 }
 
 impl Scene<'_> {
-    pub fn new(cast: &Cast, protections: Protections, now: u64) -> Result<Scene<'_>, String> {
+    pub fn new(
+        cast: &Cast,
+        protections: Protections,
+        now: u64,
+        dice: Dice,
+    ) -> Result<Scene<'_>, String> {
         let [boss, member, ..] = &cast.characters[..] else {
             return Err("this takes at least two characters".into());
         };
         let other = cast.characters.last().expect("there are at least two");
+        let fleet_id = 1_000_000_000_000 + now;
         Ok(Scene {
             cast,
+            room: protections.room(fleet_id, boss.id),
             protections,
-            stage: Stage::new(now),
-            fleet_id: 1_000_000_000_000 + now,
+            stage: Stage::new(now, dice),
+            fleet_id,
             fleet: cast.everyone(),
             boss: boss.clone(),
             member: member.clone(),
@@ -81,7 +90,7 @@ impl Scene<'_> {
 
     /// The room, for someone who knows the fleet and its boss.
     pub fn right_room(&self) -> Room {
-        self.protections.room(self.fleet_id, self.boss.id)
+        self.room.clone()
     }
 
     /// The app of this character, with its token.

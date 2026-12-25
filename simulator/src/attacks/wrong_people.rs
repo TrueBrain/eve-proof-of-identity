@@ -6,7 +6,6 @@ use eve_proof_of_identity::{
     handshake::PENDING_TIMEOUT,
     identity::{Check, ProofSystem, Role, SessionId},
 };
-use rand_core::OsRng;
 
 pub const GROUP: Group =
     Group { title: "Go where you do not belong", attacks: &[NOT_IN_FLEET, PRETEND_TO_BE_BOSS] };
@@ -63,8 +62,9 @@ fn pretend_to_be_boss(scene: &mut Scene) -> Attempt {
     let (member_sid, hello) = scene.start_member();
     scene.intercept(&hello);
     let proofs = scene.proofs(scene.other.id);
+    let mut dice = scene.stage.dice.clone();
     let prove = |session: &SessionId| {
-        let proof = proofs.prove(session, Role::Boss, &mut OsRng);
+        let proof = proofs.prove(session, Role::Boss, &mut dice);
         proof.expect("the token is a good one")
     };
     let mut to_member = scene.answer_member(&member_sid, &hello, prove)?;

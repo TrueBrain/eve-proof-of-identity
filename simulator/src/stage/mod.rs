@@ -8,6 +8,7 @@ pub use message::Message;
 pub use narrator::what_is_wrong;
 
 use crate::{
+    dice::Dice,
     protections::WeakenedProofs,
     stand_ins::relay::Relay,
     story::{lane_of, short, Story, Tone, RELAY},
@@ -19,7 +20,6 @@ use eve_proof_of_identity::{
     messages::{Frame, FromRelay, Sid, ToRelay},
     room::Room,
 };
-use rand_core::OsRng;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -43,14 +43,15 @@ pub struct Stage {
     pub clients: BTreeMap<Sid, Client>,
     /// Who the boss would not let in, if the fleet check was not switched off.
     pub outsiders: BTreeSet<CharacterId>,
+    pub dice: Dice,
     relay: Relay,
     /// Whose connection is this? Only we know that, the relay does not.
     lanes: BTreeMap<Sid, String>,
 }
 
 impl Stage {
-    pub fn new(now: u64) -> Stage {
-        Stage { now, ..Stage::default() }
+    pub fn new(now: u64, dice: Dice) -> Stage {
+        Stage { now, relay: Relay::new(dice.clone()), dice, ..Stage::default() }
     }
 
     /// Connect to the relay, and join a room.
@@ -104,7 +105,7 @@ impl Stage {
         proofs: WeakenedProofs,
     ) -> (Sid, Message) {
         let sid = self.start_app(who, &room);
-        let mut ctx = Context { proofs: &proofs, now: self.now, rng: &mut OsRng };
+        let mut ctx = Context { proofs: &proofs, now: self.now, rng: &mut self.dice };
         let (member, frame) = Member::new(room, sid.clone(), &mut ctx);
         let app = App::Member(member);
         self.clients.insert(sid.clone(), Client { character: who.clone(), app, proofs });
@@ -155,7 +156,7 @@ impl Stage {
         let Some(client) = self.clients.get_mut(to) else {
             return vec![];
         };
-        let mut ctx = Context { proofs: &client.proofs, now: self.now, rng: &mut OsRng };
+        let mut ctx = Context { proofs: &client.proofs, now: self.now, rng: &mut self.dice };
         let events = match &mut client.app {
             App::Boss(boss) => boss.receive(from, frame, &mut ctx),
             App::Member(member) => member.receive(from, frame, &mut ctx),
