@@ -6,7 +6,9 @@
 //! * A relay with connected apps, running the real protocol: [`stage`]
 //! * What happened, for on the screen: [`story`]
 //! * The fleet you play with: [`simulation`]
+//! * The attackers: [`attacks`]
 
+pub mod attacks;
 pub mod cast;
 pub mod esi;
 pub mod fake_sso;
