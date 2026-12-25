@@ -110,7 +110,7 @@ form input { flex: 1; min-width: 0; }
 #brief article { grid-area: 1 / 1; display: grid; grid-template-columns: 1fr 1fr; visibility: hidden; }
 #brief article.current { visibility: visible; }
 #brief article > div { padding: 10px 20px; }
-#brief h2 { margin: 0 0 2px; font-size: 18px; }
+#brief h2 { margin: 0 0 2px; }
 #brief p { margin: 0; }
 #brief .guard { background: var(--raised); }
 /* What stops an attack looks the same everywhere. */
