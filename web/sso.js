@@ -16,8 +16,11 @@ const save = (key, value) => sessionStorage.setItem(key, JSON.stringify(value));
 export const characters = () => load("characters", []);
 
 function saveCharacter(character) {
-  const others = characters().filter((other) => other.id !== character.id);
-  save("characters", [...others, character]);
+  const all = characters();
+  const index = all.findIndex((other) => other.id === character.id);
+  if (index < 0) all.push(character);
+  else all[index] = character; // keep the order: the first one is the boss in the attacks
+  save("characters", all);
 }
 
 export function forget(id) {
@@ -114,19 +117,16 @@ async function narrow(character) {
   return updated;
 }
 
-/** Make sure that all identity tokens are valid for a while. Returns the ones that were replaced. */
+/** Make sure that all identity tokens are valid for a while. */
 export async function refreshTokens() {
   const soon = Date.now() / 1000 + 120;
-  const replaced = [];
-  for (const character of characters()) {
-    if (readToken(character.identityToken).payload.exp > soon) continue;
+  const isStale = (character) => readToken(character.identityToken).payload.exp <= soon;
+  for (const character of characters().filter(isStale)) {
     const updated = await narrow(character);
-    if (readToken(updated.identityToken).payload.exp <= soon) {
+    if (isStale(updated)) {
       throw new Error(`The login of ${character.name} has expired. ${updated.problem ?? ""}`);
     }
-    replaced.push(updated.identityToken);
   }
-  return replaced;
 }
 
 async function requestTokens(parameters) {

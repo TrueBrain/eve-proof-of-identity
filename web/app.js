@@ -20,6 +20,9 @@ let openAttack = null;
 const source = () => document.querySelector("[name=source]:checked").value;
 const tab = () => document.querySelector("[name=tab]:checked").value;
 
+// What was filled in, as everything is drawn again after every click.
+let draft = {};
+
 // --- Starting over ---
 
 async function restart() {
@@ -27,21 +30,29 @@ async function restart() {
   fleetLeaks = [];
   outcomes.clear();
   openAttack = null;
+  draft = { text: "Align to the gate", speaker: null, boss: null, members: null };
   simulator?.free();
   simulator = null;
-  if (source() === "simulated") {
-    simulator = Simulator.simulated(JSON.stringify(settings));
-  } else if (sso.characters().length >= 2) {
-    await sso.refreshTokens();
-    const tokens = sso.characters().map((character) => character.identityToken);
-    simulator = Simulator.real(await sso.fetchKeys(), CLIENT_ID, JSON.stringify(tokens), JSON.stringify(settings));
+  try {
+    if (source() === "simulated") {
+      simulator = Simulator.simulated(JSON.stringify(settings));
+    } else if (sso.characters().length >= 2) {
+      await sso.refreshTokens();
+      const tokens = JSON.stringify(identityTokens());
+      simulator = Simulator.real(await sso.fetchKeys(), CLIENT_ID, tokens, JSON.stringify(settings));
+    }
+  } finally {
+    showTab();
   }
 }
+
+const identityTokens = () => sso.characters().map((character) => character.identityToken);
 
 /** Real tokens expire. Replace them just before we need them. */
 async function keepTokensFresh() {
   if (source() !== "eve") return;
-  for (const token of await sso.refreshTokens()) simulator.replace_token(token);
+  await sso.refreshTokens();
+  for (const token of identityTokens()) simulator.replace_token(token);
 }
 
 // --- Your fleet ---
@@ -66,24 +77,26 @@ function drawFleet() {
     relay_is_on ? h("p", { class: "quiet" }, "Running.") : button("Start the relay", { do: "start_relay" }));
 
   const picker = () => {
+    draft.boss ??= characters[0].id;
     // Leave the last one out, so there is someone to join later.
-    const isIn = (index) => characters.length < 3 || index < characters.length - 1;
-    const rows = characters.map((character, index) => h("li", {},
-      h("label", {}, h("input", { type: "checkbox", value: character.id, checked: isIn(index) }), character.name),
-      h("label", {}, h("input", { type: "radio", name: "boss", value: character.id, checked: index === 0 }), "boss")));
-    const list = h("ul", { class: "people" }, rows);
-    const values = (selector) => [...list.querySelectorAll(selector)].map((input) => Number(input.value));
-    return [list, h("button", { onclick: () => attempt(() => act({
-      do: "create_fleet",
-      boss: values("[type=radio]:checked")[0],
-      members: values("[type=checkbox]:checked"),
-    })) }, "Form the fleet")];
+    draft.members ??= characters.slice(0, Math.max(2, characters.length - 1)).map((c) => c.id);
+    const choose = (id) => (event) => {
+      const others = draft.members.filter((member) => member !== id);
+      draft.members = event.target.checked ? [...others, id] : others;
+    };
+    const rows = characters.map(({ id, name }) => h("li", {},
+      h("label", {}, h("input", { type: "checkbox", checked: draft.members.includes(id), onchange: choose(id) }), name),
+      h("label", {}, h("input", { type: "radio", name: "boss", checked: draft.boss === id,
+        onchange: () => (draft.boss = id) }), "boss")));
+    return [h("ul", { class: "people" }, rows),
+      h("button", { onclick: () => attempt(() => act({
+        do: "create_fleet", boss: draft.boss, members: draft.members })) }, "Form the fleet")];
   };
 
   const person = (character) => h("li", {},
     h("span", {}, h("strong", {}, character.name),
       h("small", {}, character.is_boss ? "boss" : character.in_fleet ? "in the fleet" : "not in the fleet",
-        character.can_talk ? ", connected" : character.connected ? ", waiting" : "")),
+        character.can_talk ? ", connected" : character.is_closed ? ", session closed" : character.connected ? ", waiting" : "")),
     h("span", { class: "buttons" },
       character.connected
         ? button("Stop app", { do: "disconnect", id: character.id })
@@ -102,14 +115,17 @@ function drawFleet() {
       h("p", { class: "quiet" }, "The boss's app only sees who joined or left when it asks ESI again."),
     ] : picker()));
 
-  const text = h("input", { type: "text", value: "Align to the gate", "aria-label": "Text", maxlength: 200 });
-  const who = h("select", { "aria-label": "Who" }, talkers.map((c) => h("option", { value: c.id }, c.name)));
+  const speaker = talkers.find((c) => c.id === draft.speaker) ?? talkers[0];
+  const text = h("input", { type: "text", value: draft.text, "aria-label": "Text", maxlength: 200,
+    oninput: (event) => (draft.text = event.target.value) });
+  const who = h("select", { "aria-label": "Who", onchange: () => (draft.speaker = Number(who.value)) },
+    talkers.map((c) => h("option", { value: c.id, selected: c === speaker }, c.name)));
   const talk = h("section", {},
     h("h2", {}, "3. Talk"),
     talkers.length
       ? h("form", { onsubmit: (event) => {
           event.preventDefault();
-          attempt(() => act({ do: "say", id: Number(who.value), text: text.value }));
+          attempt(() => act({ do: "say", id: speaker.id, text: draft.text }));
         } }, who, text, h("button", {}, "Send"))
       : h("p", { class: "quiet" }, "Start the apps of the boss and of a member first."));
 
@@ -176,7 +192,6 @@ function drawSwitches() {
     h("input", { type: "checkbox", checked: isOff, onchange: (event) => attempt(async () => {
       settings = change(event.target.checked);
       await restart();
-      showTab();
     }) }), label);
   const checks = Object.entries(CHECKS).filter(([, words]) => words.off);
   $("switches").replaceChildren(
@@ -209,7 +224,6 @@ function drawLogin() {
         h("button", { onclick: () => attempt(async () => {
           sso.forget(character.id);
           await restart();
-          showTab();
         }) }, "Forget")),
       h("dl", {}, Object.entries(rows).flatMap(([name, value]) => [h("dt", {}, name), h("dd", {}, value)])),
       character.problem && h("p", { class: "leaks bad" }, character.problem),
@@ -217,16 +231,17 @@ function drawLogin() {
         `Log in again, with only ${IDENTITY_SCOPES}`));
   };
   const isHome = location.origin + location.pathname === CALLBACK_URL;
-  $("login").replaceChildren(
+  $("login").replaceChildren(h("div", {},
     h("h2", {}, "Characters"),
     h("ul", { class: "characters" }, characters.map(card)),
     isHome
       ? h("button", { class: "primary", onclick: () => attempt(() => sso.login()) },
           characters.length ? "Log in another character" : "Log in with the EVE SSO")
       : h("p", { class: "leaks bad" }, `To log in, open this page on ${CALLBACK_URL}`),
+    characters.length >= 2 && !simulator && h("button", { onclick: () => attempt(restart) }, "Try again"),
     h("p", { class: "quiet" }, characters.length < 2
       ? "This takes at least two characters. The first one becomes the boss in the attacks."
-      : "Tokens stay in this browser tab, and are gone when you close it."));
+      : "Tokens stay in this browser tab, and are gone when you close it.")));
 }
 
 // --- Drawing everything ---
@@ -248,7 +263,7 @@ function showTab() {
   const isFleet = tab() === "fleet";
   const outcome = outcomes.get(openAttack);
   const story = isFleet ? fleetStory : outcome?.story ?? { lanes: [], steps: [] };
-  player.setEmptyText(!simulator ? "Log in with two characters to begin."
+  player.setEmptyText(!simulator ? (sso.characters().length < 2 ? "Log in with two characters to begin." : "Not ready yet.")
     : isFleet ? "Start the relay to begin."
     : "Pick an attack, and see how far it gets.");
   player.show(story, story.steps.length);
@@ -274,13 +289,7 @@ async function run(action) {
 }
 
 document.querySelectorAll("[name=source]").forEach((input) => {
-  input.onchange = () => attempt(async () => {
-    try {
-      await restart();
-    } finally {
-      showTab();
-    }
-  });
+  input.onchange = () => attempt(restart);
 });
 document.querySelectorAll("[name=tab]").forEach((input) => {
   input.onchange = () => { showTab(); draw(); };
@@ -294,6 +303,5 @@ await attempt(async () => {
     if (await sso.finishLogin()) document.querySelector("[name=source][value=eve]").checked = true;
   } finally {
     await restart();
-    showTab();
   }
 });
