@@ -12,13 +12,16 @@ the attackers who try to break it.
 
 ## Try it
 
-You need [Rust](https://rustup.rs), [wasm-pack](https://github.com/wasm-bindgen/wasm-pack) and Python 3.
+Open <https://truebrain.github.io/eve-proof-of-identity/>. Or run it yourself. You need [Rust](https://rustup.rs),
+[wasm-pack](https://github.com/wasm-bindgen/wasm-pack) and Python 3.
 
     rustup target add wasm32-unknown-unknown
     cargo install wasm-pack
     make serve
 
-Then open <http://localhost:8080/>. There are two ways to play:
+Then open <http://localhost:8080/>.
+
+There are two ways to play:
 
 * **Simulated characters**: no login needed.
 * **EVE characters**: log in with two or more characters. Tokens stay in the browser tab.
@@ -98,5 +101,6 @@ cannot be switched off. Attack 13 always works: that is the known limit above.
 ## The client ID
 
 [`web/config.js`](web/config.js) has the client ID of this demo. That is not a secret. If you fork this,
-register your own on <https://developers.eveonline.com/>. A real app needs a client ID of its own: it is
-how the protocol tells tokens of your app from those of others.
+register your own on <https://developers.eveonline.com/>, and change the callback URLs in that same
+file. A real app needs a client ID of its own: it is how the protocol tells tokens of your app from
+those of others.

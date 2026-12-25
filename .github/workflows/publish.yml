@@ -1,0 +1,54 @@
+# Test every change, and publish the web page of main on GitHub Pages.
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Install wasm-pack
+        env:
+          VERSION: v0.15.2
+        run: |
+          name=wasm-pack-$VERSION-x86_64-unknown-linux-musl
+          curl -sSfL https://github.com/wasm-bindgen/wasm-pack/releases/download/$VERSION/$name.tar.gz \
+            | tar -xz -C /usr/local/bin --strip-components=1 $name/wasm-pack
+
+      - name: Build
+        run: |
+          rustup target add wasm32-unknown-unknown
+          make wasm
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

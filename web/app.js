@@ -1,7 +1,7 @@
 // The buttons. All the real work happens in Rust: see simulator/src/wasm.rs for what we can call.
 
 import init, { attacks as listAttacks, Simulator } from "./pkg/eve_gq_simulator.js";
-import { CALLBACK_URL, CLIENT_ID, IDENTITY_SCOPES } from "./config.js";
+import { CALLBACK_URL, CALLBACK_URLS, CLIENT_ID, IDENTITY_SCOPES } from "./config.js";
 import { h } from "./html.js";
 import * as player from "./player.js";
 import * as sso from "./sso.js";
@@ -230,14 +230,13 @@ function drawLogin() {
       character.problem && h("button", { onclick: () => attempt(() => sso.login(IDENTITY_SCOPES)) },
         `Log in again, with only ${IDENTITY_SCOPES}`));
   };
-  const isHome = location.origin + location.pathname === CALLBACK_URL;
   $("login").replaceChildren(h("div", {},
     h("h2", {}, "Characters"),
     h("ul", { class: "characters" }, characters.map(card)),
-    isHome
+    CALLBACK_URL
       ? h("button", { class: "primary", onclick: () => attempt(() => sso.login()) },
           characters.length ? "Log in another character" : "Log in with the EVE SSO")
-      : h("p", { class: "leaks bad" }, `To log in, open this page on ${CALLBACK_URL}`),
+      : h("p", { class: "leaks bad" }, `Logging in only works on ${CALLBACK_URLS.join(" and ")}`),
     characters.length >= 2 && !simulator && h("button", { onclick: () => attempt(restart) }, "Try again"),
     h("p", { class: "quiet" }, characters.length < 2
       ? "This takes at least two characters. The first one becomes the boss in the attacks."
