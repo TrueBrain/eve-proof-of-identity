@@ -85,9 +85,32 @@ fn everyone_starts_again_with_a_new_boss() {
     fleet.connect(ALICE).unwrap();
     fleet.connect(BOBBY).unwrap();
     fleet.change_boss(BOBBY).unwrap();
+    // Nobody asked ESI yet.
+    fleet.say(ALICE, "I am still here").unwrap();
+    assert!(happened(&fleet, "Bobby reads: “I am still here”"));
+
+    fleet.wait(5).unwrap();
     assert!(can_talk(&fleet, ALICE) && can_talk(&fleet, BOBBY));
     fleet.say(BOBBY, "I am in charge now").unwrap();
     assert!(happened(&fleet, "Alice reads: “I am in charge now”"));
+}
+
+#[test]
+fn a_boss_who_leaves_the_fleet_is_out() {
+    let mut fleet = fleet();
+    fleet.set_in_fleet(CAROL, true).unwrap();
+    for id in [ALICE, BOBBY, CAROL] {
+        fleet.connect(id).unwrap();
+    }
+    fleet.set_in_fleet(ALICE, false).unwrap();
+    fleet.wait(5).unwrap();
+    assert!(fleet.say(ALICE, "Follow me").is_err());
+    fleet.say(BOBBY, "I am in charge now").unwrap();
+    assert!(happened(&fleet, "Carol reads: “I am in charge now”"));
+    assert!(!happened(&fleet, "Alice reads: “I am in charge now”"));
+
+    fleet.set_in_fleet(CAROL, false).unwrap();
+    assert!(fleet.set_in_fleet(BOBBY, false).is_err(), "nobody left to take over");
 }
 
 #[test]

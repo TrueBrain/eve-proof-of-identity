@@ -133,9 +133,6 @@ impl Simulation {
     pub fn set_in_fleet(&mut self, id: CharacterId, in_fleet: bool) -> Outcome {
         let name = self.cast.character(id)?.name.clone();
         let esi = self.esi.as_mut().ok_or("there is no fleet yet")?;
-        if id == esi.boss {
-            return Err("pick another boss first".into());
-        }
         let title = if in_fleet {
             esi.members.insert(id);
             format!("{name} joins the fleet")
@@ -143,9 +140,18 @@ impl Simulation {
             esi.members.remove(&id);
             format!("{name} leaves the fleet")
         };
-        let explain = "In the game. The boss's app only finds out when it asks ESI again.";
+        let next_boss = esi.members.first().copied();
+        let boss_left = !in_fleet && id == esi.boss;
+        if boss_left && next_boss.is_none() {
+            esi.members.insert(id);
+            return Err("there is nobody to take over the fleet".into());
+        }
+        let explain = "In the game. The apps only find out when they ask ESI again.";
         self.stage.story.step(&lane_of(id), Tone::Neutral, &title, explain);
-        Ok(())
+        match next_boss {
+            Some(next_boss) if boss_left => self.change_boss(next_boss),
+            _ => Ok(()),
+        }
     }
 
     /// Start the app of one character.
@@ -195,7 +201,7 @@ impl Simulation {
         Ok(())
     }
 
-    /// Someone else becomes the boss. That changes the secret, so everyone starts again.
+    /// Someone else becomes the boss, in the game. Until the apps ask ESI again, the old one stays on.
     pub fn change_boss(&mut self, id: CharacterId) -> Outcome {
         let name = self.cast.character(id)?.name.clone();
         let esi = self.esi.as_mut().ok_or("there is no fleet yet")?;
@@ -203,28 +209,12 @@ impl Simulation {
             return Err(format!("{name} is not in the fleet"));
         }
         esi.boss = id;
-        let clients: Vec<_> = self.stage.clients.iter().collect();
-        let connected: Vec<_> = clients.iter().map(|(_, client)| client.character.id).collect();
-        let sids: Vec<Sid> = clients.into_iter().map(|(sid, _)| sid.clone()).collect();
-
         self.arrange_lanes(id);
         let title = format!("{name} is the new boss");
-        let explain = "Every app sees this in ESI, drops its session and starts again.";
+        let explain =
+            "In the game. The apps only find out when they ask ESI again. Then they close \
+                       their sessions with the old boss, and start again.";
         self.stage.story.step(&lane_of(id), Tone::Neutral, &title, explain);
-        for sid in sids {
-            self.stage.disconnect(&sid);
-        }
-        for id in connected {
-            self.connect_if_in_fleet(id)?;
-        }
-        Ok(())
-    }
-
-    fn connect_if_in_fleet(&mut self, id: CharacterId) -> Outcome {
-        let in_fleet = self.esi.as_ref().and_then(|esi| esi.fleet_of(id)).is_some();
-        if in_fleet {
-            self.connect(id)?;
-        }
         Ok(())
     }
 
@@ -237,22 +227,31 @@ impl Simulation {
             RELAY,
             Tone::Neutral,
             &format!("{seconds} seconds pass"),
-            "The boss's app asks ESI again who is in the fleet. Members who have no answer yet \
-             repeat their hello, or give up and reconnect.",
+            "Every app asks ESI again: which fleet am I in, and who is the boss? The boss also asks who \
+             the members are. Members who have no answer yet repeat their hello, or give up and \
+             reconnect.",
         );
         let now = self.stage.now;
-        let members = self.members_according_to_boss().unwrap_or_default();
         for sid in self.stage.clients.keys().cloned().collect::<Vec<_>>() {
             let Some(client) = self.stage.clients.get_mut(&sid) else {
                 continue;
             };
+            let (id, esi) = (client.character.id, self.esi.as_ref());
+            let fleet = esi.and_then(|esi| esi.fleet_of(id));
             let events = match &mut client.app {
                 App::Boss(boss) => {
-                    let mut events = boss.set_members(members.clone());
+                    let mut events = boss.esi_says(fleet);
+                    if let Some(members) = esi.and_then(|esi| esi.fleet_members(id)) {
+                        events.extend(boss.set_members(members));
+                    }
                     events.extend(boss.tick(now));
                     events
                 }
-                App::Member(member) => member.tick(now),
+                App::Member(member) => {
+                    let mut events = member.esi_says(fleet);
+                    events.extend(member.tick(now));
+                    events
+                }
             };
             let messages = self.stage.tell(&sid, events);
             self.stage.run(messages);
@@ -326,5 +325,8 @@ impl Simulation {
 }
 
 fn is_closed(app: &App) -> bool {
-    matches!(app, App::Member(member) if member.is_closed())
+    match app {
+        App::Boss(boss) => boss.is_closed(),
+        App::Member(member) => member.is_closed(),
+    }
 }

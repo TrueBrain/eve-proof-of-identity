@@ -75,6 +75,7 @@ fn switching_off_all_other_guards_does_not_help() {
         let mut protections = Protections {
             pake: each.guard == Guard::Pake,
             check_fleet: each.guard == Guard::Fleet,
+            check_new_boss: each.guard == Guard::NewBoss,
             skip: checks.clone(),
         };
         if let Guard::Check(own_guard) = each.guard {

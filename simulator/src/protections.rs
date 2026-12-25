@@ -16,13 +16,15 @@ pub struct Protections {
     pub pake: bool,
     /// The boss only lets in characters that are in the fleet.
     pub check_fleet: bool,
+    /// Members ask ESI again who the boss is, also after the handshake.
+    pub check_new_boss: bool,
     /// These checks of the identity proof are ignored.
     pub skip: BTreeSet<Check>,
 }
 
 impl Default for Protections {
     fn default() -> Protections {
-        Protections { pake: true, check_fleet: true, skip: BTreeSet::new() }
+        Protections { pake: true, check_fleet: true, check_new_boss: true, skip: BTreeSet::new() }
     }
 }
 

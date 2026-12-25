@@ -1,14 +1,20 @@
 //! Go where you do not belong: a real character with a good token, but not who they should be.
 
 use super::{Attack, Attempt, Group, Guard, Scene, SECRET_ORDER};
-use crate::{protections::WeakenedProofs, stage::App, story::lane_of};
+use crate::{
+    protections::WeakenedProofs,
+    stage::App,
+    story::{lane_of, Tone},
+};
 use eve_proof_of_identity::{
     handshake::PENDING_TIMEOUT,
     identity::{Check, ProofSystem, Role, SessionId},
 };
 
-pub const GROUP: Group =
-    Group { title: "Go where you do not belong", attacks: &[NOT_IN_FLEET, PRETEND_TO_BE_BOSS] };
+pub const GROUP: Group = Group {
+    title: "Go where you do not belong",
+    attacks: &[NOT_IN_FLEET, PRETEND_TO_BE_BOSS, OLD_BOSS_STAYS],
+};
 
 pub const NOT_IN_FLEET: Attack = Attack {
     id: "not-in-fleet",
@@ -70,4 +76,66 @@ fn pretend_to_be_boss(scene: &mut Scene) -> Attempt {
     let mut to_member = scene.answer_member(&member_sid, &hello, prove)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
     Ok(format!("The member thinks the attacker is the boss, and tells them “{text}”."))
+}
+
+pub const OLD_BOSS_STAYS: Attack = Attack {
+    id: "old-boss-stays",
+    title: "Old boss stays on",
+    story: "The boss hands the fleet to someone else, but keeps their app connected. The \
+            sessions with the members are still open.",
+    guard: Guard::NewBoss,
+    protection: "Members keep asking ESI who the boss is. If that changes, they close the session \
+                 themselves: an old boss cannot be trusted to do so.",
+    run: old_boss_stays,
+};
+
+fn old_boss_stays(scene: &mut Scene) -> Attempt {
+    // With only two characters, the member is also the one who takes over.
+    let (old_boss, new_boss) = (scene.other.clone(), scene.boss.clone());
+    let member = match old_boss.id == scene.member.id {
+        true => new_boss.clone(),
+        false => scene.member.clone(),
+    };
+    scene.lanes(&lane_of(old_boss.id), &old_boss.name);
+
+    // Nothing wrong so far: a normal boss, a normal member, and normal apps.
+    let room = scene.protections.room(scene.fleet_id, old_boss.id);
+    let proofs = WeakenedProofs::new(scene.proofs(old_boss.id), &scene.protections);
+    let old_boss_sid = scene.stage.start_boss(&old_boss, room.clone(), scene.fleet.clone(), proofs);
+    let proofs = WeakenedProofs::new(scene.proofs(member.id), &scene.protections);
+    let (member_sid, hello) = scene.stage.start_member(&member, room, proofs);
+    scene.stage.run([hello]);
+
+    let title = format!("{} is the new boss", new_boss.name);
+    let explain =
+        "This happens in the game. The app of the old boss should step down now, but this \
+                   one does not.";
+    scene.stage.story.step(&lane_of(new_boss.id), Tone::Neutral, &title, explain);
+
+    if scene.protections.check_new_boss {
+        if let App::Member(app) =
+            &mut scene.stage.clients.get_mut(&member_sid).expect("started").app
+        {
+            let events = app.esi_says(Some((scene.fleet_id, new_boss.id)));
+            let messages = scene.stage.tell(&member_sid, events);
+            scene.stage.run(messages);
+        }
+    } else {
+        let title = format!("{} stays connected", member.name);
+        let explain = "Their app only asked ESI who the boss is when it connected.";
+        let step = scene.stage.story.step(&lane_of(member.id), Tone::LetThrough, &title, explain);
+        step.gap = Some("The fleet has another boss.".into());
+    }
+
+    let orders = scene.stage.say(&old_boss_sid, SECRET_ORDER);
+    scene.stage.run(orders);
+    let texts = scene.stage.say(&member_sid, "My cloak is broken");
+    if texts.is_empty() {
+        return Err(format!("{} sees in ESI that the fleet has another boss.", member.name));
+    }
+    scene.stage.run(texts);
+    Ok(format!(
+        "{} is not the boss any more, but {} still follows their orders, and tells them everything.",
+        old_boss.name, member.name
+    ))
 }

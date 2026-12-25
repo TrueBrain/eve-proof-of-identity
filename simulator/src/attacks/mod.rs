@@ -36,6 +36,8 @@ pub enum Guard {
     Check(Check),
     /// The boss compares the character with the fleet's member list.
     Fleet,
+    /// Members keep asking ESI who the boss is.
+    NewBoss,
     /// Hiding who the boss is.
     Pake,
     /// The numbered messages. There is no way to switch this off: it is how the encryption works.
@@ -88,6 +90,7 @@ impl Attack {
                 protections.skip.insert(check);
             }
             Guard::Fleet => protections.check_fleet = false,
+            Guard::NewBoss => protections.check_new_boss = false,
             Guard::Pake => protections.pake = false,
             Guard::Encryption | Guard::Nothing => return None,
         }

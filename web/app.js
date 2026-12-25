@@ -101,7 +101,7 @@ function drawFleet() {
       character.connected
         ? button("Stop app", { do: "disconnect", id: character.id })
         : button("Start app", { do: "connect", id: character.id }, !relay_is_on || !character.in_fleet),
-      !character.is_boss && button(character.in_fleet ? "Leave" : "Join",
+      button(character.in_fleet ? "Leave" : "Join",
         { do: "set_in_fleet", id: character.id, in_fleet: !character.in_fleet }),
       !character.is_boss && character.in_fleet && button("Make boss", { do: "change_boss", id: character.id })));
 
@@ -112,7 +112,7 @@ function drawFleet() {
       h("div", { class: "buttons" },
         button("Wait 5 seconds", { do: "wait", seconds: 5 }),
         button("Wait 90 seconds", { do: "wait", seconds: 90 })),
-      h("p", { class: "quiet" }, "The boss's app only sees who joined or left when it asks ESI again."),
+      h("p", { class: "quiet" }, "This happens in the game. The apps only see who joined or left, and who the boss is, when they ask ESI again."),
     ] : picker()));
 
   const speaker = talkers.find((c) => c.id === draft.speaker) ?? talkers[0];

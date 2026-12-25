@@ -11,7 +11,7 @@ export const CHECKS = {
   character: "Boss check",
 };
 
-const OTHERS = { fleet: "Fleet check", pake: "PAKE", encryption: "Encryption", nothing: "Nothing" };
+const OTHERS = { fleet: "Fleet check", new_boss: "New boss check", pake: "PAKE", encryption: "Encryption", nothing: "Nothing" };
 
 /** What stops this attack. */
 export const guardName = ({ guard }) => CHECKS[guard.check] ?? OTHERS[guard.kind];
