@@ -1,0 +1,9 @@
+[workspace]
+members = ["protocol"]
+resolver = "2"
+
+# The cryptography is unbearably slow without optimisation, also in tests.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

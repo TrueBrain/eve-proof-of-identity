@@ -1,0 +1,16 @@
+[package]
+name = "eve-gq-protocol"
+version = "0.1.0"
+edition = "2021"
+description = "Fleet boss and fleet member prove to each other who they are, through a relay neither trusts"
+
+# No networking, no clock, no source of randomness, no WASM: the caller hands those in.
+# That keeps this crate portable to any language that has the same primitives.
+[dependencies]
+base64 = "0.22"
+num-bigint = "0.4"
+rand_core = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sha3 = "0.10"
