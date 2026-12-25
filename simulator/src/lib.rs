@@ -1,22 +1,21 @@
 //! Plays the eve-gq protocol in one process. Nothing in here is part of the protocol.
 //!
-//! * Stand-ins for what is out there: [`fake_sso`], [`esi`], [`relay`]
-//! * Who takes part: [`cast`]
-//! * The switches to weaken the protocol with: [`settings`]
-//! * A relay with connected apps, running the real protocol: [`stage`]
-//! * What happened, for on the screen: [`story`]
-//! * The fleet you play with: [`simulation`]
-//! * The attackers: [`attacks`]
+//! 1. [`stand_ins`]: replacements for what is out there: the relay, ESI and the EVE SSO
+//! 2. [`cast`]: who takes part
+//! 3. [`settings`]: the switches to weaken the protocol with
+//! 4. [`stage`]: a relay with connected apps, running the real protocol
+//! 5. [`story`]: what happened, for on the screen
+//! 6. [`simulation`]: the fleet you play with
+//! 7. [`attacks`]: "can I break this?"
+//!
+//! The web page talks to `wasm.rs`, which passes it on to the last two.
 
 pub mod attacks;
 pub mod cast;
-pub mod esi;
-pub mod fake_sso;
-pub mod fake_sso_keys;
-pub mod relay;
 pub mod settings;
 pub mod simulation;
 pub mod stage;
+pub mod stand_ins;
 pub mod story;
 #[cfg(target_arch = "wasm32")]
 mod wasm;

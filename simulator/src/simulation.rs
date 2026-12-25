@@ -2,9 +2,9 @@
 
 use crate::{
     cast::Cast,
-    esi::Esi,
     settings::{Settings, WeakenedProofs},
-    stage::{hello, App, Stage},
+    stage::{message::hello, App, Stage},
+    stand_ins::esi::Esi,
     story::{lane_of, LaneRole, Tone, RELAY},
 };
 use eve_gq_protocol::{identity::CharacterId, messages::Sid};
@@ -291,7 +291,7 @@ impl Simulation {
         match self.settings.check_fleet {
             true => esi.fleet_members(esi.boss),
             // Switched off: everybody is welcome.
-            false => Some(self.cast.characters.iter().map(|character| character.id).collect()),
+            false => Some(self.cast.everyone()),
         }
     }
 

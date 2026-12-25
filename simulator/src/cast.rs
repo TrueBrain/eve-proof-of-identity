@@ -1,6 +1,6 @@
 //! Who takes part: simulated characters, or real ones that logged in with the EVE SSO.
 
-use crate::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP};
+use crate::stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP};
 use eve_gq_protocol::identity::{
     ccp_keys::{rsa_keys_from_jwks, RsaKey},
     Character, CharacterId, Expected, GqProofs, ProofSystem, Role, SessionId,
@@ -71,6 +71,11 @@ impl Cast {
             _ => return Err(format!("{} does not take part", character.name)),
         }
         Ok(())
+    }
+
+    /// The IDs of everyone who takes part.
+    pub fn everyone(&self) -> BTreeSet<CharacterId> {
+        self.characters.iter().map(|character| character.id).collect()
     }
 
     pub fn character(&self, id: CharacterId) -> Result<&Character, String> {

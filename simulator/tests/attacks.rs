@@ -4,9 +4,8 @@ use eve_gq_protocol::{encoding::b64, identity::Character};
 use eve_gq_simulator::{
     attacks::{run, Attack, Guard, Outcome, ATTACKS},
     cast::Cast,
-    fake_sso::FakeSso,
-    fake_sso_keys::FAKE_CCP,
     settings::Settings,
+    stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP},
 };
 use std::collections::BTreeSet;
 

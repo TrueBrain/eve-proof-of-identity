@@ -1,4 +1,4 @@
-// Shows a story (see simulator/src/story.rs) step by step: the lanes, the arrows and the details.
+// Shows a story (see simulator/src/story/mod.rs) step by step: the lanes, the arrows and the details.
 
 import { h } from "./html.js";
 import { CHECKS } from "./words.js";

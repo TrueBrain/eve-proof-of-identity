@@ -3,7 +3,7 @@
 //! Its tokens look like CCP's, but are signed with a key of our own. The simulator trusts either
 //! this key or CCP's, never both.
 
-use crate::fake_sso_keys::PrivateKey;
+use crate::stand_ins::fake_sso_keys::PrivateKey;
 use eve_gq_protocol::{
     encoding::b64,
     identity::{ccp_keys::RsaKey, gq::padded_hash, Character},

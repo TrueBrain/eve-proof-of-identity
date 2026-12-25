@@ -33,8 +33,16 @@ Then open <http://localhost:8080/>. There are two ways to play:
 | [`web/`](web/app.js) | The web page, and logging in with the EVE SSO |
 | [`tools/openpubkey-check/`](tools/openpubkey-check/main.go) | Compares our GQ proofs with those of OpenPubkey, the Go implementation |
 
-`simulator` uses `protocol`, never the other way around. To understand the protocol, read the files in
-the order that [`protocol/src/lib.rs`](protocol/src/lib.rs) lists them.
+`simulator` uses `protocol`, never the other way around. Tests are in `tests/`, not between the code.
+
+The protocol answers a few questions, and has a place for each of them:
+
+    protocol/src/
+      room.rs         How do we find each other?
+      identity/       Who are you? Proving which EVE character you are
+      encryption/     How do we talk without anyone listening in, or changing what we say?
+      handshake/      Who does what, and when? This puts the others together: start here
+      messages.rs     Everything that goes over the wire
 
 ## How it works
 
