@@ -2,7 +2,7 @@
 
 use super::{edit, Attack, Attempt, Group, Guard, Scene};
 use crate::stand_ins::{fake_sso::FakeSso, fake_sso_keys::FORGER};
-use eve_gq_protocol::identity::{Check, GqProofs, Role};
+use eve_proof_of_identity::identity::{Check, GqProofs, Role};
 use serde_json::json;
 
 pub const GROUP: Group = Group {

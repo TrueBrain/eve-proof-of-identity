@@ -1,6 +1,6 @@
 //! OpenPubkey made this proof (see tools/openpubkey-check). Our code has to agree that it is valid.
 
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::unb64,
     identity::{ccp_keys::RsaKey, gq},
 };

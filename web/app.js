@@ -1,6 +1,6 @@
 // The buttons. All the real work happens in Rust: see simulator/src/wasm.rs for what we can call.
 
-import init, { attacks as listAttacks, Simulator } from "./pkg/eve_gq_simulator.js";
+import init, { attacks as listAttacks, Simulator } from "./pkg/simulator.js";
 import { CALLBACK_URL, CALLBACK_URLS, CLIENT_ID, IDENTITY_SCOPES } from "./config.js";
 import { h } from "./html.js";
 import * as player from "./player.js";

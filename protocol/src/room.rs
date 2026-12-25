@@ -28,7 +28,11 @@ fn room_id(fleet_id: u64) -> [u8; 32] {
     let params = Params::new(19 * 1024, 2, 1, Some(32)).expect("valid parameters");
     let mut id = [0; 32];
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
-        .hash_password_into(fleet_id.to_string().as_bytes(), b"eve-gq/1/room", &mut id)
+        .hash_password_into(
+            fleet_id.to_string().as_bytes(),
+            b"eve-proof-of-identity/1/room",
+            &mut id,
+        )
         .expect("valid lengths");
     id
 }

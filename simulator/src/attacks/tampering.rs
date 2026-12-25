@@ -5,7 +5,7 @@ use crate::{
     stage::Message,
     story::{lane_of, Tone},
 };
-use eve_gq_protocol::messages::{Frame, Sid};
+use eve_proof_of_identity::messages::{Frame, Sid};
 
 pub const GROUP: Group = Group {
     title: "Mess with the messages",

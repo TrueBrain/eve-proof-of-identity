@@ -1,7 +1,7 @@
 //! The kinds of messages that go over the relay, and what to tell about them.
 
 use crate::story::short;
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::unb64,
     messages::{Frame, Sid},
 };

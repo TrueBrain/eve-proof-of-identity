@@ -5,9 +5,9 @@
 //!
 //! ```text
 //! { "alg": "GQ256", "typ": "JWT",
-//!   "kid":         "<the original header, still in base64>",
-//!   "eve_gq_th":   "<this session>",
-//!   "eve_gq_role": "boss" or "member" }  .  <the original payload>  .  <GQ proof>
+//!   "kid":               "<the original header, still in base64>",
+//!   "eve_proof_session": "<this session>",
+//!   "eve_proof_role":    "boss" or "member" }  .  <the original payload>  .  <GQ proof>
 //! ```
 //!
 //! The proof covers the new header, so nobody can change the session or the role.
@@ -40,8 +40,8 @@ struct ProofHeader {
     alg: String,
     typ: String,
     kid: String,
-    eve_gq_th: String,
-    eve_gq_role: Role,
+    eve_proof_session: String,
+    eve_proof_role: Role,
 }
 
 /// A proof from the other side, taken apart. Nothing in here can be trusted yet.
@@ -74,8 +74,8 @@ impl ProofSystem for GqProofs {
             alg: "GQ256".into(),
             typ: "JWT".into(),
             kid: header.into(),
-            eve_gq_th: b64(session.0),
-            eve_gq_role: role,
+            eve_proof_session: b64(session.0),
+            eve_proof_role: role,
         };
         let proof_header = serde_json::to_string(&proof_header).map_err(|e| e.to_string())?;
         let message = format!("{}.{payload}", b64(proof_header));
@@ -137,11 +137,11 @@ impl GqProofs {
         };
         check(Check::Signature, holds, detail.into());
 
-        let (made_for, session) = (&header.eve_gq_th, b64(expected.session.0));
+        let (made_for, session) = (&header.eve_proof_session, b64(expected.session.0));
         let detail = format!("made for session {made_for}, this is {session}");
         check(Check::Session, *made_for == session, detail);
 
-        let (made_as, role) = (header.eve_gq_role, expected.role);
+        let (made_as, role) = (header.eve_proof_role, expected.role);
         check(Check::Role, made_as == role, format!("made as {made_as:?}, expected {role:?}"));
 
         let detail = format!("issued by {}", claims.iss);

@@ -1,7 +1,7 @@
 //! Play with a fleet like you would on the web page.
 
-use eve_gq_protocol::encoding::b64;
-use eve_gq_simulator::{cast::Cast, simulation::Simulation};
+use eve_proof_of_identity::encoding::b64;
+use eve_proof_of_identity_simulator::{cast::Cast, simulation::Simulation};
 use std::collections::BTreeSet;
 
 const NOW: u64 = 1_800_000_000;

@@ -165,7 +165,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "eve-gq-protocol"
+name = "eve-proof-of-identity"
 version = "0.1.0"
 dependencies = [
  "argon2",
@@ -183,10 +183,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "eve-gq-simulator"
+name = "eve-proof-of-identity-simulator"
 version = "0.1.0"
 dependencies = [
- "eve-gq-protocol",
+ "eve-proof-of-identity",
  "getrandom",
  "js-sys",
  "num-bigint",

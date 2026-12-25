@@ -1,4 +1,4 @@
-//! Plays the eve-gq protocol in one process. Nothing in here is part of the protocol.
+//! Plays the protocol in one process. Nothing in here is part of the protocol.
 //!
 //! 1. [`stand_ins`]: replacements for what is out there: the relay, ESI and the EVE SSO
 //! 2. [`cast`]: who takes part

@@ -1,6 +1,6 @@
 //! A channel only accepts the next message, exactly as it was sent.
 
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encryption::channel::{CannotOpen, Channel, Keys},
     identity::Role,
     messages::Inner,

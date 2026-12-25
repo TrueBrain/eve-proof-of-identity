@@ -7,7 +7,7 @@ use crate::{
     stand_ins::esi::Esi,
     story::{lane_of, LaneRole, Tone, RELAY},
 };
-use eve_gq_protocol::{identity::CharacterId, messages::Sid, room::Room};
+use eve_proof_of_identity::{identity::CharacterId, messages::Sid, room::Room};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;

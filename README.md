@@ -1,4 +1,4 @@
-# eve-gq
+# EVE proof of identity
 
 A fleet boss and a fleet member, each with their own app, want to talk through a relay. They want to
 be sure who is on the other side, without having to trust that relay, or any other third party.

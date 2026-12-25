@@ -2,7 +2,7 @@
 
 mod leaks;
 
-use eve_gq_protocol::identity::{CharacterId, CheckResult};
+use eve_proof_of_identity::identity::{CharacterId, CheckResult};
 use serde::Serialize;
 use serde_json::Value;
 

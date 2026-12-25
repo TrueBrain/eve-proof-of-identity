@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     handshake::{Boss, Context, Event, Member, HANDSHAKE_TIMEOUT, PENDING_TIMEOUT},
     identity::GqProofs,
     messages::{Frame, Sid},

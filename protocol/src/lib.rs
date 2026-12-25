@@ -1,4 +1,4 @@
-//! The eve-gq protocol. Everything a real client needs, and nothing about the simulator.
+//! The protocol. Everything a real client needs, and nothing about the simulator.
 //!
 //! It answers these questions, one after the other. This is also a good order to read it in:
 //!

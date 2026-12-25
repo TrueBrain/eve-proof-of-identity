@@ -8,7 +8,7 @@
 mod common;
 
 use common::*;
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::b64,
     encryption::{
         pake::{starting_point, KeyShare},

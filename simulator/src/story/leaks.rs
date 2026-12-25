@@ -2,7 +2,7 @@
 
 use super::Story;
 use crate::cast::Cast;
-use eve_gq_protocol::{encoding::unb64, identity::Character};
+use eve_proof_of_identity::{encoding::unb64, identity::Character};
 use serde_json::Value;
 
 impl Story {

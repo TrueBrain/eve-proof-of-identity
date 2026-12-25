@@ -1,4 +1,4 @@
-module eve-gq/openpubkey-check
+module eve-proof-of-identity/openpubkey-check
 
 go 1.26.0
 

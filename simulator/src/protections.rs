@@ -3,7 +3,7 @@
 //! The protocol itself has no such switches, and should not: an attacker would try to talk clients
 //! into using them. Everything here works from the outside.
 
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     identity::{CharacterId, Check, Expected, GqProofs, ProofSystem, Report, Role, SessionId},
     room::Room,
 };

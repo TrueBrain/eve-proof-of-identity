@@ -22,7 +22,7 @@ use crate::{
     story::{Story, Tone},
 };
 use attacker::edit;
-use eve_gq_protocol::identity::Check;
+use eve_proof_of_identity::identity::Check;
 use scene::{Scene, SECRET_ORDER};
 use serde::Serialize;
 

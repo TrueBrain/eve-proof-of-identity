@@ -8,7 +8,7 @@ use crate::{
     protections::IGNORED,
     story::{short, Step, Story, Tone},
 };
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::b64,
     handshake::Event,
     identity::Check,

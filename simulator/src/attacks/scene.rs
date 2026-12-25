@@ -6,7 +6,7 @@ use crate::{
     stage::{Message, Stage},
     story::{lane_of, LaneRole, ATTACKER, RELAY},
 };
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     identity::{Character, CharacterId, GqProofs},
     messages::Sid,
     room::Room,

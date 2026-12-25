@@ -192,6 +192,7 @@ dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
 @media (max-width: 1150px) {
   body { height: auto; }
   header { flex-wrap: wrap; }
+  header p { flex-basis: 100%; order: 1; }
   main { grid-template-columns: 300px minmax(0, 1fr); }
   #detail { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line); }
 }

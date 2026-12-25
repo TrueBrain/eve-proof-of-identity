@@ -1,7 +1,7 @@
 //! The relay delivers to the right connections, and to nobody else.
 
-use eve_gq_protocol::messages::{Frame, FromRelay, Sid, ToRelay};
-use eve_gq_simulator::stand_ins::relay::Relay;
+use eve_proof_of_identity::messages::{Frame, FromRelay, Sid, ToRelay};
+use eve_proof_of_identity_simulator::stand_ins::relay::Relay;
 
 fn join(relay: &mut Relay, room: &str) -> Sid {
     let FromRelay::Welcome { sid } = relay.connect() else {

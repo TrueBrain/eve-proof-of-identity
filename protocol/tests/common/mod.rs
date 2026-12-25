@@ -2,7 +2,7 @@
 
 #![allow(dead_code)] // not every test file uses all of it
 
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::b64,
     identity::{ccp_keys::RsaKey, gq::padded_hash},
 };

@@ -2,7 +2,7 @@
 
 use super::{edit, Attack, Attempt, Group, Guard, Scene};
 use crate::stage::message;
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::b64,
     identity::{Check, SessionId},
     messages::{Frame, Inner},
@@ -54,7 +54,8 @@ fn edit_session(scene: &mut Scene) -> Attempt {
 
     let (member_sid, hello) = scene.start_member();
     scene.intercept(&hello);
-    let edit = |session: &SessionId| edit(&recorded, 0, json!({ "eve_gq_th": b64(session.0) }));
+    let edit =
+        |session: &SessionId| edit(&recorded, 0, json!({ "eve_proof_session": b64(session.0) }));
     let mut to_member = scene.answer_member(&member_sid, &hello, edit)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
     Ok(format!("The member thinks the relay is the boss, and tells it “{text}”."))

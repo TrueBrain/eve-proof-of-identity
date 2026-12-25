@@ -12,7 +12,7 @@ use crate::{
     stand_ins::relay::Relay,
     story::{lane_of, short, Story, Tone, RELAY},
 };
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::b64,
     handshake::{Boss, Context, Event, Member},
     identity::{Character, CharacterId},

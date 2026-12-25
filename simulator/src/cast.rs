@@ -1,7 +1,7 @@
 //! Who takes part: simulated characters, or real ones that logged in with the EVE SSO.
 
 use crate::stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP};
-use eve_gq_protocol::identity::{
+use eve_proof_of_identity::identity::{
     ccp_keys::{rsa_keys_from_jwks, RsaKey},
     Character, CharacterId, Expected, GqProofs, ProofSystem, Role, SessionId,
 };

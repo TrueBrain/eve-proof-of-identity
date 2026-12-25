@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::{b64, unb64},
     identity::{Check, Expected, GqProofs, ProofSystem, Report, Role, SessionId},
 };
@@ -127,7 +127,7 @@ fn unreadable() {
         "a.b.c".into(),
         format!("{good}.more"),
         edit(&good, 0, "alg", json!("RS256")),
-        edit(&good, 0, "eve_gq_role", json!("admiral")),
+        edit(&good, 0, "eve_proof_role", json!("admiral")),
         edit(&good, 0, "kid", json!(hs256)),
         edit(&good, 0, "kid", json!(unknown_key)),
         edit(&good, 1, "sub", json!("CORPORATION:EVE:90000002")),

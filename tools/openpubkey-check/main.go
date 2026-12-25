@@ -35,7 +35,7 @@ func makeProof() {
 	hash := sha256.Sum256([]byte(signedText))
 	signature := must(rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, hash[:]))
 	proof := must(gq.GQ256SignJWT(&key.PublicKey, []byte(signedText+"."+b64.EncodeToString(signature)),
-		gq.WithExtraClaim("eve_gq_th", "some-session"), gq.WithExtraClaim("eve_gq_role", "boss")))
+		gq.WithExtraClaim("eve_proof_session", "some-session"), gq.WithExtraClaim("eve_proof_role", "boss")))
 
 	out := json.NewEncoder(os.Stdout)
 	out.SetIndent("", "  ")

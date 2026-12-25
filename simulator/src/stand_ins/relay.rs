@@ -2,7 +2,7 @@
 //!
 //! A real one would be a WebSocket server around this same code, with rate limits.
 
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::b64,
     messages::{FromRelay, Sid, ToRelay},
 };

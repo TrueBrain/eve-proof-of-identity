@@ -5,7 +5,7 @@ use crate::{
     stage::{message, what_is_wrong, App, Message},
     story::{lane_of, Step, Tone},
 };
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     encoding::{b64, unb64},
     encryption::{
         channel::Channel,

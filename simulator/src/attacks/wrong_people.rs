@@ -2,7 +2,7 @@
 
 use super::{Attack, Attempt, Group, Guard, Scene, SECRET_ORDER};
 use crate::{protections::WeakenedProofs, stage::App, story::lane_of};
-use eve_gq_protocol::{
+use eve_proof_of_identity::{
     handshake::PENDING_TIMEOUT,
     identity::{Check, ProofSystem, Role, SessionId},
 };

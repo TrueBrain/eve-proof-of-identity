@@ -1,16 +1,16 @@
 [package]
-name = "eve-gq-simulator"
+name = "eve-proof-of-identity-simulator"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/TrueBrain/eve-proof-of-identity"
-description = "Plays the eve-gq protocol in one process: relay, ESI, SSO, clients and attackers"
+description = "Plays the protocol in one process: relay, ESI, SSO, clients and attackers"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-eve-gq-protocol = { path = "../protocol" }
+eve-proof-of-identity = { path = "../protocol" }
 num-bigint = "0.4"
 rand_core = { version = "0.6", features = ["getrandom"] }
 serde = { version = "1", features = ["derive"] }
