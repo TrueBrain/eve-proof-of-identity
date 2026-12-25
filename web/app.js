@@ -66,15 +66,11 @@ async function act(action) {
 }
 
 function drawFleet() {
-  const { relay_is_on, fleet_id, characters } = JSON.parse(simulator.status());
+  const { fleet_id, characters } = JSON.parse(simulator.status());
   const boss = characters.find((character) => character.is_boss);
   const talkers = characters.filter((character) => character.can_talk);
   const button = (text, action, disabled = false) =>
     h("button", { disabled, onclick: () => attempt(() => act(action)) }, text);
-
-  const relay = h("section", {},
-    h("h2", {}, "1. Relay"),
-    relay_is_on ? h("p", { class: "quiet" }, "Running.") : button("Start the relay", { do: "start_relay" }));
 
   const picker = () => {
     draft.boss ??= characters[0].id;
@@ -100,13 +96,13 @@ function drawFleet() {
     h("span", { class: "buttons" },
       character.connected
         ? button("Stop app", { do: "disconnect", id: character.id })
-        : button("Start app", { do: "connect", id: character.id }, !relay_is_on || !character.in_fleet),
+        : button("Start app", { do: "connect", id: character.id }, !character.in_fleet),
       button(character.in_fleet ? "Leave" : "Join",
         { do: "set_in_fleet", id: character.id, in_fleet: !character.in_fleet }),
       !character.is_boss && character.in_fleet && button("Make boss", { do: "change_boss", id: character.id })));
 
   const fleet = h("section", {},
-    h("h2", {}, "2. Fleet ", h("small", {}, "ESI is mocked")),
+    h("h2", {}, "1. Fleet ", h("small", {}, "ESI is mocked")),
     ...(boss ? [
       h("ul", { class: "people" }, characters.map(person)),
       h("div", { class: "buttons" },
@@ -121,7 +117,7 @@ function drawFleet() {
   const who = h("select", { "aria-label": "Who", onchange: () => (draft.speaker = Number(who.value)) },
     talkers.map((c) => h("option", { value: c.id, selected: c === speaker }, c.name)));
   const talk = h("section", {},
-    h("h2", {}, "3. Talk"),
+    h("h2", {}, "2. Talk"),
     talkers.length
       ? h("form", { onsubmit: (event) => {
           event.preventDefault();
@@ -129,7 +125,7 @@ function drawFleet() {
         } }, who, text, h("button", {}, "Send"))
       : h("p", { class: "quiet" }, "Start the apps of the boss and of a member first."));
 
-  $("fleet").replaceChildren(relay, fleet, talk, fleet_id ? leakReport(fleetLeaks) : "");
+  $("fleet").replaceChildren(fleet, talk, fleet_id ? leakReport(fleetLeaks) : "");
 }
 
 function leakReport(leaks) {
@@ -276,7 +272,7 @@ function draw() {
 function showTab(from = Infinity) {
   const isFleet = tab() === "fleet";
   player.setEmptyText(!simulator ? (sso.characters().length < 2 ? "Log in with two characters to begin." : "Not ready yet.")
-    : isFleet ? "Start the relay to begin." : "");
+    : isFleet ? "Form a fleet to begin." : "");
   player.show(isFleet ? fleetStory : watching ? storyOf(watching) : { lanes: [], steps: [] }, from);
 }
 

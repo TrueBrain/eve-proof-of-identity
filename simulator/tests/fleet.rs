@@ -12,7 +12,6 @@ const CAROL: u64 = 9_000_000_003;
 /// Alice is the boss, Bobby is a member, and nobody has started their app yet.
 fn fleet() -> Simulation {
     let mut simulation = Simulation::new(Cast::simulated(), NOW);
-    simulation.start_relay().unwrap();
     simulation.create_fleet(ALICE, BTreeSet::from([ALICE, BOBBY])).unwrap();
     simulation
 }

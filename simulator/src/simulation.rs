@@ -17,7 +17,6 @@ pub struct Simulation {
     pub cast: Cast,
     pub stage: Stage,
     esi: Option<Esi>,
-    relay_is_on: bool,
     /// How far our clock is ahead of the real one, because of "wait 90 seconds".
     ahead: u64,
 }
@@ -28,7 +27,6 @@ type Outcome = Result<(), String>;
 #[derive(Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum Action {
-    StartRelay,
     CreateFleet { boss: CharacterId, members: BTreeSet<CharacterId> },
     SetInFleet { id: CharacterId, in_fleet: bool },
     ChangeBoss { id: CharacterId },
@@ -41,7 +39,7 @@ pub enum Action {
 impl Simulation {
     pub fn new(cast: Cast, now: u64) -> Simulation {
         let stage = Stage::new(now, Dice::default());
-        Simulation { cast, stage, esi: None, relay_is_on: false, ahead: 0 }
+        Simulation { cast, stage, esi: None, ahead: 0 }
     }
 
     /// `now` is the real time, in seconds since 1970.
@@ -49,7 +47,6 @@ impl Simulation {
         self.stage.now = now + self.ahead;
         self.refresh_tokens()?;
         match action {
-            Action::StartRelay => self.start_relay(),
             Action::CreateFleet { boss, members } => self.create_fleet(boss, members),
             Action::SetInFleet { id, in_fleet } => self.set_in_fleet(id, in_fleet),
             Action::ChangeBoss { id } => self.change_boss(id),
@@ -79,21 +76,6 @@ impl Simulation {
             WeakenedProofs::new(self.cast.proofs(id, real_time)?, &Protections::default());
         proofs.clock_ahead = self.ahead;
         Ok(proofs)
-    }
-
-    pub fn start_relay(&mut self) -> Outcome {
-        self.relay_is_on = true;
-        if self.stage.story.lanes.is_empty() {
-            self.stage.story.lane(RELAY, "Relay", LaneRole::Relay);
-        }
-        self.stage.story.step(
-            RELAY,
-            Tone::Neutral,
-            "The relay starts",
-            "It passes on messages between connections in the same room. It stores nothing, and \
-             nobody has to trust it.",
-        );
-        Ok(())
     }
 
     pub fn create_fleet(&mut self, boss: CharacterId, members: BTreeSet<CharacterId>) -> Outcome {
@@ -156,9 +138,6 @@ impl Simulation {
 
     /// Start the app of one character.
     pub fn connect(&mut self, id: CharacterId) -> Outcome {
-        if !self.relay_is_on {
-            return Err("start the relay first".into());
-        }
         if self.sid_of(id).is_some() {
             return Err("already connected".into());
         }
@@ -317,7 +296,6 @@ impl Simulation {
             })
         });
         json!({
-            "relay_is_on": self.relay_is_on,
             "fleet_id": self.esi.as_ref().map(|esi| esi.fleet_id),
             "characters": characters.collect::<Vec<_>>(),
         })
