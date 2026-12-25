@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Tokens are handled on this page. So: no scripts from elsewhere, and connections to CCP only. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://login.eveonline.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>eve-gq simulator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>eve-gq</h1>
+    <p>A fleet boss and a fleet member prove who they are, through a relay that nobody trusts.</p>
+    <fieldset class="choice" id="source">
+      <legend class="hidden">Who takes part</legend>
+      <label><input type="radio" name="source" value="simulated" checked> Simulated characters</label>
+      <label><input type="radio" name="source" value="eve"> EVE characters</label>
+    </fieldset>
+  </header>
+
+  <main>
+    <section id="controls" aria-label="Controls">
+      <div id="login" hidden></div>
+
+      <fieldset class="choice" id="tabs">
+        <legend class="hidden">What to do</legend>
+        <label><input type="radio" name="tab" value="fleet" checked> Your fleet</label>
+        <label><input type="radio" name="tab" value="attacks"> Can I break it?</label>
+      </fieldset>
+
+      <div id="fleet"></div>
+      <div id="attacks" hidden></div>
+
+      <details id="settings">
+        <summary>Switch parts of the protocol off</summary>
+        <p>To see what each of them is for. A real app has no such switches. Changing one starts your fleet over.</p>
+        <div id="switches"></div>
+      </details>
+    </section>
+
+    <section id="stage" aria-label="What happens">
+      <div id="lanes"></div>
+      <ol id="steps"></ol>
+      <p id="empty"></p>
+      <div id="player">
+        <button id="first" title="Back to the start">⏮</button>
+        <button id="previous" title="Previous step (left arrow)">◀</button>
+        <button id="next" class="primary" title="Next step (right arrow)">Next step ▶</button>
+        <button id="last" title="Skip to the end">⏭</button>
+        <label><input type="checkbox" id="autoplay" checked> Play by itself</label>
+        <output id="position"></output>
+      </div>
+    </section>
+
+    <section id="detail" aria-label="The selected step" aria-live="polite"></section>
+  </main>
+
+  <div id="toast" role="alert" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
