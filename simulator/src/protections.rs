@@ -1,4 +1,4 @@
-//! The switches to weaken the protocol with, to see what each part of it is for.
+//! The protections that an attack can be tried without, to see what each of them is for.
 //!
 //! The protocol itself has no such switches, and should not: an attacker would try to talk clients
 //! into using them. Everything here works from the outside.
@@ -8,11 +8,10 @@ use eve_gq_protocol::{
     room::Room,
 };
 use rand_core::CryptoRngCore;
-use serde::Deserialize;
 use std::{cell::RefCell, collections::BTreeSet};
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct Settings {
+#[derive(Clone, Debug)]
+pub struct Protections {
     /// Hide who the boss is from the relay.
     pub pake: bool,
     /// The boss only lets in characters that are in the fleet.
@@ -21,13 +20,13 @@ pub struct Settings {
     pub skip: BTreeSet<Check>,
 }
 
-impl Default for Settings {
-    fn default() -> Settings {
-        Settings { pake: true, check_fleet: true, skip: BTreeSet::new() }
+impl Default for Protections {
+    fn default() -> Protections {
+        Protections { pake: true, check_fleet: true, skip: BTreeSet::new() }
     }
 }
 
-impl Settings {
+impl Protections {
     /// Without PAKE, everybody uses the same well-known "secret". That makes it an ordinary key
     /// exchange: all start from the same point, and an attacker can too.
     pub fn room(&self, fleet_id: u64, boss: CharacterId) -> Room {
@@ -38,6 +37,9 @@ impl Settings {
         room
     }
 }
+
+/// In front of the detail of a check that failed, but was ignored.
+pub const IGNORED: &str = "Ignored: ";
 
 /// GQ proofs, with some of the checks ignored.
 pub struct WeakenedProofs {
@@ -51,10 +53,10 @@ pub struct WeakenedProofs {
 }
 
 impl WeakenedProofs {
-    pub fn new(inner: GqProofs, settings: &Settings) -> WeakenedProofs {
+    pub fn new(inner: GqProofs, protections: &Protections) -> WeakenedProofs {
         WeakenedProofs {
             inner,
-            skip: settings.skip.clone(),
+            skip: protections.skip.clone(),
             clock_ahead: 0,
             last_made: RefCell::default(),
         }
@@ -78,7 +80,7 @@ impl ProofSystem for WeakenedProofs {
         for line in &mut report.checks {
             if !line.passed && self.skip.contains(&line.check) {
                 line.passed = true;
-                line.detail = format!("SWITCHED OFF, would have failed: {}", line.detail);
+                line.detail = format!("{IGNORED}{}", line.detail);
             }
         }
         report

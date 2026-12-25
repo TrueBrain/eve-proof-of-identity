@@ -1,6 +1,6 @@
 //! What the web page can call. Everything goes in and out as JSON.
 
-use crate::{attacks, cast::Cast, settings::Settings, simulation::Simulation};
+use crate::{attacks, cast::Cast, protections::Protections, simulation::Simulation};
 use serde::Deserialize;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
@@ -15,24 +15,14 @@ pub struct Simulator {
 #[wasm_bindgen]
 impl Simulator {
     /// With made-up characters.
-    pub fn simulated(settings: &str) -> Result<Simulator, JsError> {
-        Simulator::new(Cast::simulated(), settings)
+    pub fn simulated() -> Simulator {
+        Simulator { simulation: Simulation::new(Cast::simulated(), now()) }
     }
 
     /// With characters that logged in with the EVE SSO. `tokens` is a list of access tokens.
-    pub fn real(
-        jwks: &str,
-        client_id: &str,
-        tokens: &str,
-        settings: &str,
-    ) -> Result<Simulator, JsError> {
+    pub fn real(jwks: &str, client_id: &str, tokens: &str) -> Result<Simulator, JsError> {
         let cast = Cast::real(jwks, client_id, parse(tokens)?, now()).map_err(error)?;
-        Simulator::new(cast, settings)
-    }
-
-    fn new(cast: Cast, settings: &str) -> Result<Simulator, JsError> {
-        let simulation = Simulation::new(cast, parse(settings)?, now());
-        Ok(Simulator { simulation })
+        Ok(Simulator { simulation: Simulation::new(cast, now()) })
     }
 
     /// Do one thing, see [`crate::simulation::Action`]. Returns the steps that this led to.
@@ -60,17 +50,25 @@ impl Simulator {
     }
 
     /// Run an attack, on a stage of its own. It does not touch the fleet you are playing with.
-    pub fn attack(&self, id: &str, settings: &str) -> Json {
-        let settings: Settings = parse(settings)?;
-        let outcome = attacks::run(id, &self.simulation.cast, &settings, now()).map_err(error)?;
+    /// `is_protected`: with everything in place, or without the one thing that stops this attack.
+    pub fn attack(&self, id: &str, is_protected: bool) -> Json {
+        let attack = attacks::all().find(|attack| attack.id == id);
+        let attack = attack.ok_or_else(|| error("no such attack".into()))?;
+        let protections = match is_protected {
+            true => Some(Protections::default()),
+            false => attack.without_guard(),
+        };
+        let protections = protections.ok_or_else(|| error("cannot be switched off".into()))?;
+        let cast = &self.simulation.cast;
+        let outcome = attacks::run(attack, cast, protections, now()).map_err(error)?;
         Ok(json!(outcome).to_string())
     }
 }
 
-/// The list of attacks.
+/// The attacks, in groups.
 #[wasm_bindgen]
 pub fn attacks() -> String {
-    json!(attacks::ATTACKS).to_string()
+    json!(attacks::GROUPS).to_string()
 }
 
 fn now() -> u64 {

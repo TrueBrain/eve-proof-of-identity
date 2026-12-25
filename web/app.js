@@ -5,17 +5,16 @@ import { CALLBACK_URL, CALLBACK_URLS, CLIENT_ID, IDENTITY_SCOPES } from "./confi
 import { h } from "./html.js";
 import * as player from "./player.js";
 import * as sso from "./sso.js";
-import { CHECKS, guardOf } from "./words.js";
+import { canSwitchOff, guardName } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 
 let simulator = null; // null: not enough characters yet
-let settings = { pake: true, check_fleet: true, skip: [] };
-let attacks = [];
+let attackGroups = [];
 let fleetStory = { lanes: [], steps: [] };
 let fleetLeaks = [];
-const outcomes = new Map(); // attack ID -> what came out
-let openAttack = null;
+const outcomes = new Map(); // of the attacks, see outcomeOf()
+let watching = null; // the open attack: { attack, isProtected }
 
 const source = () => document.querySelector("[name=source]:checked").value;
 const tab = () => document.querySelector("[name=tab]:checked").value;
@@ -29,17 +28,17 @@ async function restart() {
   fleetStory = { lanes: [], steps: [] };
   fleetLeaks = [];
   outcomes.clear();
-  openAttack = null;
+  watching = null;
   draft = { text: "Align to the gate", speaker: null, boss: null, members: null };
   simulator?.free();
   simulator = null;
   try {
     if (source() === "simulated") {
-      simulator = Simulator.simulated(JSON.stringify(settings));
+      simulator = Simulator.simulated();
     } else if (sso.characters().length >= 2) {
       await sso.refreshTokens();
       const tokens = JSON.stringify(identityTokens());
-      simulator = Simulator.real(await sso.fetchKeys(), CLIENT_ID, tokens, JSON.stringify(settings));
+      simulator = Simulator.real(await sso.fetchKeys(), CLIENT_ID, tokens);
     }
   } finally {
     showTab();
@@ -140,68 +139,75 @@ function leakReport(leaks) {
 
 // --- Attacks ---
 
-function runAttack(attack, guardOff) {
-  const used = guardOff ? guardOf(attack).off(settings) : settings;
-  const outcome = JSON.parse(simulator.attack(attack.id, JSON.stringify(used)));
-  outcomes.set(attack.id, { ...outcome, guardOff });
-  return outcome;
+// Every attack comes in two versions: with everything in place, and without what stops it.
+const outcomeOf = (attack, isProtected) => outcomes.get(`${attack.id} ${isProtected}`);
+
+function runAttack(attack, isProtected) {
+  outcomes.set(`${attack.id} ${isProtected}`, JSON.parse(simulator.attack(attack.id, isProtected)));
 }
+
+async function openAttack(attack) {
+  await keepTokensFresh();
+  runAttack(attack, true);
+  if (canSwitchOff(attack)) runAttack(attack, false);
+  watch(attack, true);
+}
+
+/** Play one version of an attack. */
+function watch(attack, isProtected) {
+  watching = { attack, isProtected };
+  showTab(0);
+  draw();
+  document.querySelector(".open").scrollIntoView({ block: "nearest" });
+}
+
+function closeAttack() {
+  watching = null;
+  showTab();
+  draw();
+}
+
+async function tryAll() {
+  await keepTokensFresh();
+  attackGroups.flatMap((group) => group.attacks).forEach((attack) => runAttack(attack, true));
+  closeAttack();
+}
+
+const verdict = ({ succeeded }) => succeeded
+  ? h("span", { class: "verdict got-through" }, "Got through")
+  : h("span", { class: "verdict" }, "Stopped");
 
 function drawAttacks() {
-  const marks = { true: ["works", "✗"], false: ["fails", "✓"] };
+  let number = 0;
   const item = (attack) => {
-    const outcome = outcomes.get(attack.id);
-    const [name, mark] = outcome ? marks[outcome.succeeded] : ["not tried", "·"];
-    const isOpen = openAttack === attack.id;
-    const guard = guardOf(attack);
-    const go = (guardOff) => attempt(async () => {
-      await keepTokensFresh();
-      player.show(runAttack(attack, guardOff).story);
-    });
+    const isOpen = watching?.attack.id === attack.id;
+    const outcome = outcomeOf(attack, true);
     return h("li", { class: isOpen ? "open" : "" },
-      h("button", { class: "attack", "aria-expanded": String(isOpen), onclick: () => {
-        openAttack = isOpen ? null : attack.id;
-        const known = !isOpen && outcomes.get(attack.id);
-        player.show(known ? known.story : { lanes: [], steps: [] }, known ? known.story.steps.length : 0);
-        draw();
-      } }, h("span", { class: `mark ${name}`, title: name }, mark), `${attack.id}. ${attack.title}`),
+      h("button", { class: "attack", "aria-expanded": String(isOpen),
+        onclick: () => (isOpen ? closeAttack() : attempt(() => openAttack(attack))) },
+        h("span", {}, `${++number}. ${attack.title}`), outcome && verdict(outcome)),
       isOpen && h("div", { class: "attack-body" },
         h("p", {}, attack.story),
-        h("p", { class: "quiet" }, `What stops it: ${guard.name}.`),
-        h("div", { class: "buttons" },
-          h("button", { class: "primary", onclick: () => go(false) }, "Attack"),
-          guard.off && h("button", { onclick: () => go(true) }, `Without ${guard.name}`)),
-        outcome && h("p", { class: `outcome ${name}` },
-          h("strong", {}, `The attack ${name}${outcome.guardOff ? ` without ${guard.name}` : ""}. `), outcome.summary),
-        outcome && !outcome.succeeded && leakReport(outcome.leaks)));
+        h("h3", {}, "What stops it: ", guardName(attack)),
+        h("p", {}, attack.protection),
+        h("h3", {}, "See what happens"),
+        canSwitchOff(attack)
+          ? [version(attack, true, `With the ${guardName(attack)}`), version(attack, false, `Without the ${guardName(attack)}`)]
+          : version(attack, true, "Play again")));
   };
   $("attacks").replaceChildren(
-    h("div", { class: "buttons" }, h("button", { onclick: () => attempt(async () => {
-      await keepTokensFresh();
-      openAttack = null;
-      for (const attack of attacks) runAttack(attack, false);
-      player.show({ lanes: [], steps: [] });
-    }) }, "Try them all")),
-    h("ol", { class: "attacks" }, attacks.map(item)));
+    h("p", { class: "quiet" }, "All of these are really carried out, against the same code that your fleet uses."),
+    h("button", { onclick: () => attempt(tryAll) }, "Try them all"),
+    ...attackGroups.map((group) => h("section", {},
+      h("h2", {}, group.title),
+      h("ol", { class: "attacks" }, group.attacks.map(item)))));
 }
 
-// --- Switches ---
-
-function drawSwitches() {
-  const toggle = (label, isOff, change) => h("label", {},
-    h("input", { type: "checkbox", checked: isOff, onchange: (event) => attempt(async () => {
-      settings = change(event.target.checked);
-      await restart();
-    }) }), label);
-  const checks = Object.entries(CHECKS).filter(([, words]) => words.off);
-  $("switches").replaceChildren(
-    toggle("No PAKE: do not hide who the boss is", !settings.pake, (off) => ({ ...settings, pake: !off })),
-    toggle("The boss lets in anyone, also from outside the fleet", !settings.check_fleet,
-      (off) => ({ ...settings, check_fleet: !off })),
-    ...checks.map(([check, words]) => toggle(words.off, settings.skip.includes(check), (off) => ({
-      ...settings, skip: off ? [...settings.skip, check] : settings.skip.filter((other) => other !== check) }))));
-  const isWeakened = !settings.pake || !settings.check_fleet || settings.skip.length > 0;
-  $("settings").classList.toggle("weakened", isWeakened);
+function version(attack, isProtected, title) {
+  const outcome = outcomeOf(attack, isProtected);
+  return h("button", { class: "version", "aria-pressed": String(watching.isProtected === isProtected),
+    onclick: () => watch(attack, isProtected) },
+    h("strong", {}, title), verdict(outcome), h("span", { class: "summary" }, outcome.summary));
 }
 
 // --- EVE characters ---
@@ -247,8 +253,7 @@ function drawLogin() {
 
 function draw() {
   drawLogin();
-  drawSwitches();
-  $("tabs").hidden = $("settings").hidden = !simulator;
+  $("tabs").hidden = !simulator;
   $("fleet").hidden = !simulator || tab() !== "fleet";
   $("attacks").hidden = !simulator || tab() !== "attacks";
   if (simulator) {
@@ -257,15 +262,17 @@ function draw() {
   }
 }
 
-/** Show the story that belongs to the tab. */
-function showTab() {
+/** Show the story that belongs to the tab. `from`: how many of its steps to show right away. */
+function showTab(from = Infinity) {
   const isFleet = tab() === "fleet";
-  const outcome = outcomes.get(openAttack);
-  const story = isFleet ? fleetStory : outcome?.story ?? { lanes: [], steps: [] };
+  const attack = isFleet ? null : watching;
+  const story = isFleet ? fleetStory : attack ? outcomeOf(attack.attack, attack.isProtected).story : { lanes: [], steps: [] };
   player.setEmptyText(!simulator ? (sso.characters().length < 2 ? "Log in with two characters to begin." : "Not ready yet.")
     : isFleet ? "Start the relay to begin."
     : "Pick an attack, and see how far it gets.");
-  player.show(story, story.steps.length);
+  player.setWarning(attack && !attack.isProtected
+    ? `This is without the ${guardName(attack.attack)}, to see what it is for. The real protocol always has it.` : "");
+  player.show(story, from);
 }
 
 /** Do something, and tell the user if it goes wrong. One thing at a time: a refresh token may only
@@ -296,7 +303,7 @@ document.querySelectorAll("[name=tab]").forEach((input) => {
 $("toast").onclick = () => ($("toast").hidden = true);
 
 await init();
-attacks = JSON.parse(listAttacks());
+attackGroups = JSON.parse(listAttacks());
 await attempt(async () => {
   try {
     if (await sso.finishLogin()) document.querySelector("[name=source][value=eve]").checked = true;

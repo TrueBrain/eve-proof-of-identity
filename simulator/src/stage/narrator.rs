@@ -4,10 +4,14 @@ use super::{
     message::{goodbye, proof, ready, reply},
     App, Client, Message, Stage,
 };
-use crate::story::{short, Step, Story, Tone};
+use crate::{
+    protections::IGNORED,
+    story::{short, Step, Story, Tone},
+};
 use eve_gq_protocol::{
     encoding::b64,
     handshake::Event,
+    identity::Check,
     messages::{Frame, Sid},
 };
 
@@ -27,6 +31,14 @@ impl Stage {
                     Some(why) => goodbye(sid.clone(), to, frame, &why),
                     None => step_of_the_handshake(client, sid, to, frame),
                 }),
+                Event::Open { peer, character } if self.outsiders.contains(&character.id) => {
+                    let title = format!("{} lets {} in", client.character.name, character.name);
+                    let explain = "The proof is accepted, and nobody asks ESI about the fleet.";
+                    let lane = &self.lanes[sid];
+                    let step = self.story.step(lane, Tone::LetThrough, &title, explain);
+                    step.gap = Some(format!("{} is not in the fleet.", character.name));
+                    step.fact(&short(&peer), character.name);
+                }
                 other => write_down(&mut self.story, &self.lanes[sid], client, other),
             }
         }
@@ -58,11 +70,16 @@ fn write_down(story: &mut Story, lane: &str, me: &Client, event: Event) {
         }
         Event::ProofChecked { peer, report } => {
             let (tone, verdict) = match report.accepted() {
-                Some(_) => (Tone::Good, "accepts"),
-                None => (Tone::Bad, "rejects"),
+                Some(_) => (Tone::LetThrough, "accepts"),
+                None => (Tone::Refused, "refuses"),
             };
             let title = format!("{my_name} {verdict} the proof of {}", short(&peer));
-            story.step(lane, tone, &title, PROOF_CHECKED).checks = report.checks;
+            let mut ignored = report.checks.iter().filter(|line| line.detail.starts_with(IGNORED));
+            let gap =
+                ignored.next().map(|line| format!("The proof {}.", what_is_wrong(line.check)));
+            let step = story.step(lane, tone, &title, PROOF_CHECKED);
+            step.checks = report.checks;
+            step.gap = gap;
         }
         Event::Pending { peer, character } => {
             let title = format!("{} is not in the fleet, says ESI", character.name);
@@ -72,19 +89,19 @@ fn write_down(story: &mut Story, lane: &str, me: &Client, event: Event) {
         Event::Open { peer, character } if i_am_boss => {
             let title = format!("{my_name} lets {} in", character.name);
             let explain = "The proof is accepted, and ESI lists this character in the fleet.";
-            story.step(lane, Tone::Good, &title, explain).fact(&short(&peer), character.name);
+            story.step(lane, Tone::LetThrough, &title, explain).fact(&short(&peer), character.name);
         }
         Event::Open { peer, character } => {
             let explain = "Both sides now know who the other is. Texts can go both ways.";
             story
-                .step(lane, Tone::Good, &format!("{my_name} is in"), explain)
+                .step(lane, Tone::LetThrough, &format!("{my_name} is in"), explain)
                 .fact(&short(&peer), character.name)
                 .fact("status", "connected to the boss");
         }
         Event::Text { peer, text } => {
             let title = format!("{my_name} reads: “{text}”");
             let explain = format!("Decrypted with the key of the session with {}.", short(&peer));
-            story.step(lane, Tone::Good, &title, &explain);
+            story.step(lane, Tone::LetThrough, &title, &explain);
         }
         Event::Ignored { peer, why } => {
             went_wrong(story, lane, &format!("{my_name} ignores {}", short(&peer)), &why);
@@ -107,7 +124,21 @@ fn write_down(story: &mut Story, lane: &str, me: &Client, event: Event) {
 }
 
 fn went_wrong<'a>(story: &'a mut Story, lane: &str, title: &str, why: &str) -> &'a mut Step {
-    story.step(lane, Tone::Bad, title, &format!("Because: {why}."))
+    story.step(lane, Tone::Refused, title, &format!("Because: {why}."))
+}
+
+/// Goes after "the proof".
+pub fn what_is_wrong(failed: Check) -> &'static str {
+    match failed {
+        Check::Format => "cannot be read",
+        Check::Signature => "does not match with a signature of CCP",
+        Check::Session => "was made for another session",
+        Check::Role => "was made by the other side",
+        Check::Issuer => "is about a token that is not from the EVE SSO",
+        Check::ClientId => "is about a token of another app",
+        Check::Expiry => "is about a token that has expired",
+        Check::Character => "is not from the boss",
+    }
 }
 
 const BOSS_HAS_KEYS: &str =
@@ -120,7 +151,7 @@ const MEMBER_HAS_KEYS: &str =
      member calculates the same session ID.";
 
 const PROOF_CHECKED: &str =
-    "Every check has to pass. The GQ check says that the sender holds a token signed by CCP, \
+    "Every check has to pass. The signature check says that the sender holds a token signed by CCP, \
      without ever seeing the signature. The others say that the proof is meant for us, here and now.";
 
 const PENDING: &str =

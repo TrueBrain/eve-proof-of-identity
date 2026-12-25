@@ -32,10 +32,14 @@ pub enum LaneRole {
 #[serde(rename_all = "snake_case")]
 pub enum Tone {
     Neutral,
-    Good,
-    Bad,
-    /// Done by an attacker.
-    Evil,
+    /// It was accepted or could be read, whether that is right or not.
+    LetThrough,
+    /// It was refused, or could not be read.
+    Refused,
+    /// The end of an attack: it did not work.
+    Stopped,
+    /// The end of an attack: it worked.
+    GotThrough,
 }
 
 /// Either a message, or something that one of them does by themselves (`to` is empty).
@@ -51,6 +55,8 @@ pub struct Step {
     /// What is in the encrypted part. Only the two ends can see this.
     pub inside: Option<Value>,
     pub checks: Vec<CheckResult>,
+    /// Set if this went on only because a protection is switched off: what it would have noticed.
+    pub gap: Option<String>,
     /// What `from` knows after this step: name and value.
     pub facts: Vec<(String, String)>,
 }
@@ -73,11 +79,6 @@ impl Story {
         self.lanes.push(Lane { id: id.into(), name: name.into(), role });
     }
 
-    pub fn is_evil(&self, lane: &str) -> bool {
-        let mut lanes = self.lanes.iter();
-        lanes.any(|known| known.id == lane && known.role == LaneRole::Attacker)
-    }
-
     pub fn step(&mut self, who: &str, tone: Tone, title: &str, explain: &str) -> &mut Step {
         self.steps.push(Step {
             tone,
@@ -88,6 +89,7 @@ impl Story {
             wire: None,
             inside: None,
             checks: vec![],
+            gap: None,
             facts: vec![],
         });
         self.steps.last_mut().expect("it was just added")

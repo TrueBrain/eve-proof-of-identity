@@ -2,7 +2,7 @@
 
 use super::{Attempt, Scene, SECRET_ORDER};
 use crate::{
-    stage::{message, App, Message},
+    stage::{message, what_is_wrong, App, Message},
     story::{lane_of, Step, Tone},
 };
 use eve_gq_protocol::{
@@ -50,7 +50,7 @@ impl Scene<'_> {
 
     pub fn think(&mut self, title: &str, explain: &str) -> &mut Step {
         let attacker = self.attacker_lane();
-        self.stage.story.step(&attacker, Tone::Evil, title, explain)
+        self.stage.story.step(&attacker, Tone::Neutral, title, explain)
     }
 
     // Play the member.
@@ -75,20 +75,26 @@ impl Scene<'_> {
         let established = establish(room, Role::Member, &share, theirs, ends);
         let (session, mut channel) = established.ok_or("The boss sent a malformed key share.")?;
         let Ok(Inner::Proof { proof }) = channel.open(sealed) else {
-            self.think(
+            let step = self.think(
                 "The attacker cannot decrypt it",
                 "The guess of who the boss is was wrong, so the keys are different. This gives no \
                  hint about who it is. To try another guess, the attacker has to start over.",
             );
+            step.tone = Tone::Refused;
             self.stage.disconnect(&sid);
             return Err("The reply can only be read by someone who knows who the boss is.".into());
         };
+        let pake = self.protections.pake;
         let step = self.think(
             "The attacker reads the boss's proof",
             "The keys match, so it can be decrypted. That shows the payload of the boss's token, \
              with the name and the character ID. It does not show CCP's signature.",
         );
         step.inside = Some(message::open_proof(&proof));
+        if !pake {
+            let why = "The attacker does not know who the boss is, but can read this anyway.";
+            step.gap = Some(why.into());
+        }
         Ok(WithBoss { sid, session, channel, boss_proof: proof })
     }
 
@@ -194,12 +200,15 @@ impl Scene<'_> {
 
     /// The check that failed last.
     pub fn what_stopped_it(&self) -> String {
-        let steps = self.stage.story.steps.iter().rev();
-        let mut failed = steps.flat_map(|step| step.checks.iter().filter(|check| !check.passed));
-        match failed.next() {
-            Some(check) => format!("Stopped by the {:?} check: {}.", check.check, check.detail),
-            None => "The other side did not accept it.".into(),
+        let story = &self.stage.story;
+        for step in story.steps.iter().rev() {
+            if let Some(failed) = step.checks.iter().find(|check| !check.passed) {
+                let who = story.lanes.iter().find(|lane| lane.id == step.from);
+                let who = who.map_or("The other side", |lane| lane.name.as_str());
+                return format!("{who} refuses the proof: it {}.", what_is_wrong(failed.check));
+            }
         }
+        "The other side did not accept it.".into()
     }
 }
 

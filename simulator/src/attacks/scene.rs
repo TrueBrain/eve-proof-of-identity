@@ -2,7 +2,7 @@
 
 use crate::{
     cast::Cast,
-    settings::{Settings, WeakenedProofs},
+    protections::{Protections, WeakenedProofs},
     stage::{Message, Stage},
     story::{lane_of, LaneRole, ATTACKER, RELAY},
 };
@@ -18,7 +18,7 @@ pub const SECRET_ORDER: &str = "Jump on contact";
 
 pub struct Scene<'a> {
     pub cast: &'a Cast,
-    pub settings: Settings,
+    pub protections: Protections,
     pub stage: Stage,
     pub fleet_id: u64,
     pub fleet: BTreeSet<CharacterId>,
@@ -30,14 +30,14 @@ pub struct Scene<'a> {
 }
 
 impl Scene<'_> {
-    pub fn new(cast: &Cast, settings: Settings, now: u64) -> Result<Scene<'_>, String> {
+    pub fn new(cast: &Cast, protections: Protections, now: u64) -> Result<Scene<'_>, String> {
         let [boss, member, ..] = &cast.characters[..] else {
             return Err("this takes at least two characters".into());
         };
         let other = cast.characters.last().expect("there are at least two");
         Ok(Scene {
             cast,
-            settings,
+            protections,
             stage: Stage::new(now),
             fleet_id: 1_000_000_000_000 + now,
             fleet: cast.everyone(),
@@ -81,7 +81,7 @@ impl Scene<'_> {
 
     /// The room, for someone who knows the fleet and its boss.
     pub fn right_room(&self) -> Room {
-        self.settings.room(self.fleet_id, self.boss.id)
+        self.protections.room(self.fleet_id, self.boss.id)
     }
 
     /// The app of this character, with its token.
@@ -97,8 +97,8 @@ impl Scene<'_> {
     pub fn start_boss_with(&mut self, change: impl FnOnce(&mut GqProofs)) -> Sid {
         let mut proofs = self.proofs(self.boss.id);
         change(&mut proofs);
-        let proofs = WeakenedProofs::new(proofs, &self.settings);
-        let members = match self.settings.check_fleet {
+        let proofs = WeakenedProofs::new(proofs, &self.protections);
+        let members = match self.protections.check_fleet {
             true => self.fleet.clone(),
             false => self.cast.everyone(),
         };
@@ -107,7 +107,7 @@ impl Scene<'_> {
 
     /// Returns the hello, which the attacker can get hold of first.
     pub fn start_member(&mut self) -> (Sid, Message) {
-        let proofs = WeakenedProofs::new(self.proofs(self.member.id), &self.settings);
+        let proofs = WeakenedProofs::new(self.proofs(self.member.id), &self.protections);
         self.stage.start_member(&self.member, self.right_room(), proofs)
     }
 }

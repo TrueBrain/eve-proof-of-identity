@@ -72,7 +72,7 @@ The protocol answers a few questions, and has a place for each of them:
 * **A good guess of who the boss is can be confirmed.** Whoever knows the fleet and its boss can say
   hello, and then reads the payload of the boss's token: name, character ID, and the `owner` hash.
   They get one guess per handshake, but handshakes are cheap. The protocol counts the ones that fail; to
-  warn the user, or to limit them, is up to the app. This is attack 13.
+  warn the user, or to limit them, is up to the app. This is the last attack on the page.
 * **The other side sees your whole token payload**, except for the signature. That is why the token in
   the proof should have `publicData` only.
 * **The relay sees metadata**: IP addresses, who talks to whom and when, and roughly how much. It can
@@ -94,9 +94,12 @@ ChaCha20-Poly1305, and ristretto255 (for example from libsodium). Then make it r
     make test               # all tests, including every attack
     make check-openpubkey   # let OpenPubkey verify our proofs; needs Go
 
-Every attack is tested to fail, and to still fail with all *other* guards switched off. With its own guard
-switched off, it has to work. That last one is not possible for attacks 10a to 10c, as the encryption
-cannot be switched off. Attack 13 always works: that is the known limit above.
+Every attack is tested with everything in place, and then once more without the one thing that is supposed
+to stop it. It has to fail the first time, and to work the second time. It also has to fail with all the
+*other* protections switched off, so none of them is there for nothing. There are two exceptions:
+
+* Messing with the messages is stopped by the encryption itself, and that cannot be switched off.
+* A good guess of who the boss is always works. That is the known limit above.
 
 ## The client ID
 

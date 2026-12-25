@@ -33,16 +33,13 @@
 
       <div id="fleet"></div>
       <div id="attacks" hidden></div>
-
-      <details id="settings">
-        <summary>Switch parts of the protocol off</summary>
-        <p>To see what each of them is for. A real app has no such switches. Changing one starts your fleet over.</p>
-        <div id="switches"></div>
-      </details>
     </section>
 
     <section id="stage" aria-label="What happens">
-      <div id="lanes"></div>
+      <div id="top">
+        <p id="warning" hidden></p>
+        <div id="lanes"></div>
+      </div>
       <ol id="steps"></ol>
       <p id="empty"></p>
       <div id="player">
@@ -51,6 +48,11 @@
         <button id="next" class="primary" title="Next step (right arrow)">Next step ▶</button>
         <button id="last" title="Skip to the end">⏭</button>
         <label><input type="checkbox" id="autoplay" checked> Play by itself</label>
+        <span id="legend">
+          <span id="legend-attacker" class="by-attacker">◆ attacker</span>
+          <span class="let_through">✓ let through</span>
+          <span class="refused">✗ refused</span>
+        </span>
         <output id="position"></output>
       </div>
     </section>

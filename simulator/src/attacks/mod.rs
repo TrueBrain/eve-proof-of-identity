@@ -18,7 +18,7 @@ mod wrong_tokens;
 
 use crate::{
     cast::Cast,
-    settings::Settings,
+    protections::Protections,
     story::{Story, Tone},
 };
 use attacker::edit;
@@ -46,32 +46,52 @@ pub enum Guard {
 pub struct Attack {
     pub id: &'static str,
     pub title: &'static str,
+    /// What the attacker does.
     pub story: &'static str,
     pub guard: Guard,
+    /// How the guard stops it.
+    pub protection: &'static str,
     #[serde(skip)]
     run: fn(&mut Scene) -> Attempt,
+}
+
+/// Attacks with the same goal.
+#[derive(Serialize)]
+pub struct Group {
+    pub title: &'static str,
+    pub attacks: &'static [Attack],
 }
 
 /// What the attacker got, or what stopped them.
 type Attempt = Result<String, String>;
 
-pub const ATTACKS: &[Attack] = &[
-    stolen_proofs::RELAY_IN_THE_MIDDLE,
-    stolen_proofs::REPLAY_OLD_PROOF,
-    stolen_proofs::SEND_PROOF_BACK,
-    stolen_proofs::EDIT_SESSION,
-    wrong_tokens::CHANGE_CHARACTER,
-    wrong_tokens::TOKEN_FROM_ANOTHER_APP,
-    wrong_tokens::EXPIRED_TOKEN,
-    wrong_people::NOT_IN_FLEET,
-    wrong_people::PRETEND_TO_BE_BOSS,
-    tampering::REPEAT_MESSAGE,
-    tampering::REORDER_MESSAGES,
-    tampering::CHANGE_MESSAGE,
-    wrong_tokens::FORGE_TOKEN,
-    fishing::FISH_FOR_BOSS,
-    fishing::GUESS_THE_BOSS,
+pub const GROUPS: &[Group] = &[
+    wrong_tokens::GROUP,
+    stolen_proofs::GROUP,
+    wrong_people::GROUP,
+    tampering::GROUP,
+    fishing::GROUP,
 ];
+
+pub fn all() -> impl Iterator<Item = &'static Attack> {
+    GROUPS.iter().flat_map(|group| group.attacks)
+}
+
+impl Attack {
+    /// Everything in place, except for what stops this attack. `None` if that cannot be switched off.
+    pub fn without_guard(&self) -> Option<Protections> {
+        let mut protections = Protections::default();
+        match self.guard {
+            Guard::Check(check) => {
+                protections.skip.insert(check);
+            }
+            Guard::Fleet => protections.check_fleet = false,
+            Guard::Pake => protections.pake = false,
+            Guard::Encryption | Guard::Nothing => return None,
+        }
+        Some(protections)
+    }
+}
 
 #[derive(Serialize)]
 pub struct Outcome {
@@ -81,14 +101,18 @@ pub struct Outcome {
     pub leaks: Vec<String>,
 }
 
-pub fn run(id: &str, cast: &Cast, settings: &Settings, now: u64) -> Result<Outcome, String> {
-    let attack = ATTACKS.iter().find(|attack| attack.id == id).ok_or("no such attack")?;
-    let mut scene = Scene::new(cast, settings.clone(), now)?;
+pub fn run(
+    attack: &Attack,
+    cast: &Cast,
+    protections: Protections,
+    now: u64,
+) -> Result<Outcome, String> {
+    let mut scene = Scene::new(cast, protections, now)?;
     let attempt = (attack.run)(&mut scene);
 
-    let (tone, title) = match &attempt {
-        Ok(_) => (Tone::Evil, "The attack works"),
-        Err(_) => (Tone::Good, "The attack fails"),
+    let (tone, title) = match attempt {
+        Ok(_) => (Tone::GotThrough, "The attacker got through"),
+        Err(_) => (Tone::Stopped, "The attack is stopped"),
     };
     let summary = attempt.clone().unwrap_or_else(|stopped| stopped);
     scene.stage.story.step(&scene.attacker_lane(), tone, title, &summary);

@@ -1,19 +1,23 @@
-//! Attacks 8 and 9: a real character with a good token, but not who they should be.
+//! Go where you do not belong: a real character with a good token, but not who they should be.
 
-use super::{Attack, Attempt, Guard, Scene, SECRET_ORDER};
-use crate::{settings::WeakenedProofs, stage::App, story::lane_of};
+use super::{Attack, Attempt, Group, Guard, Scene, SECRET_ORDER};
+use crate::{protections::WeakenedProofs, stage::App, story::lane_of};
 use eve_gq_protocol::{
     handshake::PENDING_TIMEOUT,
     identity::{Check, ProofSystem, Role, SessionId},
 };
 use rand_core::OsRng;
 
+pub const GROUP: Group =
+    Group { title: "Go where you do not belong", attacks: &[NOT_IN_FLEET, PRETEND_TO_BE_BOSS] };
+
 pub const NOT_IN_FLEET: Attack = Attack {
-    id: "8",
+    id: "not-in-fleet",
     title: "Not in the fleet",
     story: "A real character, with the real app, but not in this fleet. Someone told them the \
             fleet ID and who the boss is.",
     guard: Guard::Fleet,
+    protection: "The boss asks ESI who is in the fleet, and lets in nobody else.",
     run: not_in_fleet,
 };
 
@@ -21,9 +25,10 @@ fn not_in_fleet(scene: &mut Scene) -> Attempt {
     // This attacker uses the normal app, so there is nothing to do by hand.
     let stranger = scene.other.clone();
     scene.fleet.remove(&stranger.id);
+    scene.stage.outsiders.insert(stranger.id);
     scene.lanes(&lane_of(stranger.id), &stranger.name);
     let boss_sid = scene.start_boss();
-    let proofs = WeakenedProofs::new(scene.proofs(stranger.id), &scene.settings);
+    let proofs = WeakenedProofs::new(scene.proofs(stranger.id), &scene.protections);
     let (_, hello) = scene.stage.start_member(&stranger, scene.right_room(), proofs);
     scene.stage.run([hello]);
 
@@ -43,11 +48,13 @@ fn not_in_fleet(scene: &mut Scene) -> Attempt {
 }
 
 pub const PRETEND_TO_BE_BOSS: Attack = Attack {
-    id: "9",
+    id: "pretend-to-be-boss",
     title: "Pretend to be the boss",
     story: "Someone who knows the fleet answers a member's hello before the real boss does. \
             Their token is real, but it is not the boss's.",
     guard: Guard::Check(Check::Character),
+    protection:
+        "The member asks ESI who the boss is, and only accepts a proof from that character.",
     run: pretend_to_be_boss,
 };
 

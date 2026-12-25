@@ -5,9 +5,10 @@ pub mod message;
 mod narrator;
 
 pub use message::Message;
+pub use narrator::what_is_wrong;
 
 use crate::{
-    settings::WeakenedProofs,
+    protections::WeakenedProofs,
     stand_ins::relay::Relay,
     story::{lane_of, short, Story, Tone, RELAY},
 };
@@ -40,6 +41,8 @@ pub struct Stage {
     /// Seconds since 1970.
     pub now: u64,
     pub clients: BTreeMap<Sid, Client>,
+    /// Who the boss would not let in, if the fleet check was not switched off.
+    pub outsiders: BTreeSet<CharacterId>,
     relay: Relay,
     /// Whose connection is this? Only we know that, the relay does not.
     lanes: BTreeMap<Sid, String>,
@@ -139,11 +142,7 @@ impl Stage {
     /// Write down that a message went to these lanes. Does not deliver it.
     pub fn show(&mut self, message: &Message, to: Vec<String>) {
         let from = self.lanes[&message.from].clone();
-        let tone = match self.story.is_evil(&from) {
-            true => Tone::Evil,
-            false => Tone::Neutral,
-        };
-        let step = self.story.step(&from, tone, &message.title, &message.explain);
+        let step = self.story.step(&from, Tone::Neutral, &message.title, &message.explain);
         step.to = to;
         step.fact("connection", short(&message.from));
         step.inside = message.inside.clone();

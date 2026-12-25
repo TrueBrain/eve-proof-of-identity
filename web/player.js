@@ -12,6 +12,7 @@ let timer = null;
 
 /** Show another story. `from`: how many of its steps to show right away. */
 export function show(newStory, from = 0) {
+  pause();
   story = newStory;
   shown = Math.min(from, story.steps.length);
   selected = shown - 1;
@@ -30,6 +31,12 @@ export function extended(lanes) {
 
 export function setEmptyText(text) {
   $("empty").textContent = text;
+}
+
+/** Above the lanes, for a story that is not how it normally goes. */
+export function setWarning(text) {
+  $("warning").textContent = text;
+  $("warning").hidden = !text;
 }
 
 // --- Playing ---
@@ -81,6 +88,7 @@ document.addEventListener("keydown", (event) => {
 
 // --- Drawing ---
 
+const isAttacker = (id) => story.lanes[laneIndex(id)]?.role === "attacker";
 const laneIndex = (id) => story.lanes.findIndex((lane) => lane.id === id);
 const laneName = (id) => story.lanes[laneIndex(id)]?.name ?? id;
 /** The middle of a lane, in percent of the width. */
@@ -94,13 +102,22 @@ function drawLanes() {
       h("code", { title: "The name of their connection to the relay" }, factsOf(lane.id).get("connection") ?? ""))));
 }
 
-/** One step: a message with arrows, or a dot on one lane. */
+/** One step: a message with arrows, or something that happens in one lane.
+ *
+ *  Shapes and purple tell who does it, red and green how it went. */
 function row(step, index) {
   const from = laneIndex(step.from);
   const to = step.to.map(laneIndex);
+  const classes = ["step", step.tone, to.length ? "message" : "action", isAttacker(step.from) ? "by-attacker" : ""];
+  const attributes = { class: classes.join(" "), onclick: () => { pause(); select(index); } };
+  if (step.tone === "stopped" || step.tone === "got_through") {
+    return h("li", {}, h("button", attributes, step.title));
+  }
+
   const parts = story.lanes.map((lane, i) => {
     const line = h("i", { class: `life ${lane.role}` });
-    line.style.left = `${middle(i)}%`;
+    line.style.left = `${(i / story.lanes.length) * 100}%`;
+    line.style.width = `${100 / story.lanes.length}%`;
     return line;
   });
 
@@ -124,12 +141,12 @@ function row(step, index) {
       parts.push(via);
     }
   }
-  const dot = h("i", { class: "dot" });
+  const dot = h("i", { class: "dot" }, { let_through: "✓", refused: "✗" }[step.tone] ?? "");
   dot.style.left = `${middle(from)}%`;
   parts.push(dot);
 
   // The text starts at the sender, and goes to the side with the most room.
-  const label = h("span", { class: "label" }, step.title);
+  const label = h("span", { class: "label" }, step.title, step.gap && h("b", { class: "gap" }, "would have stopped here"));
   if (middle(from) <= 50) label.style.left = `${middle(from)}%`;
   else {
     label.style.right = `${100 - middle(from)}%`;
@@ -137,9 +154,7 @@ function row(step, index) {
   }
   parts.push(label);
 
-  const button = h("button", { class: `step ${step.tone} ${to.length ? "message" : "action"}`,
-    onclick: () => { pause(); select(index); } }, parts);
-  return h("li", {}, button);
+  return h("li", {}, h("button", attributes, parts));
 }
 
 function select(index) {
@@ -154,6 +169,7 @@ function update() {
   const total = story.steps.length;
   $("empty").hidden = total > 0;
   $("lanes").hidden = $("player").hidden = total === 0;
+  $("legend-attacker").hidden = !story.lanes.some((lane) => lane.role === "attacker");
   $("position").textContent = `${shown} of ${total}`;
   $("next").disabled = $("last").disabled = shown >= total;
   $("previous").disabled = $("first").disabled = shown <= 1;
@@ -170,14 +186,15 @@ function drawDetail(step) {
   const facts = factsOf(step.from);
   $("detail").replaceChildren(
     h("p", { class: "route" }, route),
-    h("h2", { class: step.tone }, step.title),
+    h("h2", { class: `${step.tone} ${isAttacker(step.from) ? "by-attacker" : ""}` }, step.title),
     h("p", {}, step.explain),
+    step.gap ? h("p", { class: "gap-explained" }, h("strong", {}, "It would have stopped here. "), step.gap) : "",
     ...(step.checks.length ? [
       h("h3", {}, "The checks"),
       h("ul", { class: "checks" }, step.checks.map((line) => {
-        const off = line.detail.startsWith("SWITCHED OFF");
-        return h("li", { class: off ? "off" : line.passed ? "pass" : "fail" },
-          h("strong", {}, CHECKS[line.check].name), h("span", {}, line.detail));
+        const isIgnored = line.detail.startsWith("Ignored: ");
+        return h("li", { class: isIgnored ? "ignored" : line.passed ? "pass" : "fail" },
+          h("strong", {}, CHECKS[line.check]), h("span", {}, line.detail));
       })),
     ] : []),
     ...(step.wire ? [

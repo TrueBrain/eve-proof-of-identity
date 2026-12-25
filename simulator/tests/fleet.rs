@@ -1,7 +1,7 @@
 //! Play with a fleet like you would on the web page.
 
 use eve_gq_protocol::encoding::b64;
-use eve_gq_simulator::{cast::Cast, settings::Settings, simulation::Simulation};
+use eve_gq_simulator::{cast::Cast, simulation::Simulation};
 use std::collections::BTreeSet;
 
 const NOW: u64 = 1_800_000_000;
@@ -11,7 +11,7 @@ const CAROL: u64 = 9_000_000_003;
 
 /// Alice is the boss, Bobby is a member, and nobody has started their app yet.
 fn fleet() -> Simulation {
-    let mut simulation = Simulation::new(Cast::simulated(), Settings::default(), NOW);
+    let mut simulation = Simulation::new(Cast::simulated(), NOW);
     simulation.start_relay().unwrap();
     simulation.create_fleet(ALICE, BTreeSet::from([ALICE, BOBBY])).unwrap();
     simulation

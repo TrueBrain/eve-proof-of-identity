@@ -2,19 +2,18 @@
 
 use crate::{
     cast::Cast,
-    settings::{Settings, WeakenedProofs},
+    protections::{Protections, WeakenedProofs},
     stage::{message::hello, App, Stage},
     stand_ins::esi::Esi,
     story::{lane_of, LaneRole, Tone, RELAY},
 };
-use eve_gq_protocol::{identity::CharacterId, messages::Sid};
+use eve_gq_protocol::{identity::CharacterId, messages::Sid, room::Room};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 pub struct Simulation {
     pub cast: Cast,
-    pub settings: Settings,
     pub stage: Stage,
     esi: Option<Esi>,
     relay_is_on: bool,
@@ -39,9 +38,9 @@ pub enum Action {
 }
 
 impl Simulation {
-    pub fn new(cast: Cast, settings: Settings, now: u64) -> Simulation {
+    pub fn new(cast: Cast, now: u64) -> Simulation {
         let stage = Stage::new(now);
-        Simulation { cast, settings, stage, esi: None, relay_is_on: false, ahead: 0 }
+        Simulation { cast, stage, esi: None, relay_is_on: false, ahead: 0 }
     }
 
     /// `now` is the real time, in seconds since 1970.
@@ -75,7 +74,8 @@ impl Simulation {
 
     fn proofs(&self, id: CharacterId) -> Result<WeakenedProofs, String> {
         let real_time = self.stage.now - self.ahead;
-        let mut proofs = WeakenedProofs::new(self.cast.proofs(id, real_time)?, &self.settings);
+        let mut proofs =
+            WeakenedProofs::new(self.cast.proofs(id, real_time)?, &Protections::default());
         proofs.clock_ahead = self.ahead;
         Ok(proofs)
     }
@@ -159,7 +159,7 @@ impl Simulation {
         let esi = self.esi.as_ref().ok_or("form a fleet first")?;
         let not_in_fleet = format!("ESI says that {} is not in a fleet", who.name);
         let (fleet_id, boss) = esi.fleet_of(id).ok_or(not_in_fleet)?;
-        let room = self.settings.room(fleet_id, boss);
+        let room = Room::new(fleet_id, boss);
         let proofs = self.proofs(id)?;
 
         if id == boss {
@@ -288,11 +288,7 @@ impl Simulation {
 
     fn members_according_to_boss(&self) -> Option<BTreeSet<CharacterId>> {
         let esi = self.esi.as_ref()?;
-        match self.settings.check_fleet {
-            true => esi.fleet_members(esi.boss),
-            // Switched off: everybody is welcome.
-            false => Some(self.cast.everyone()),
-        }
+        esi.fleet_members(esi.boss)
     }
 
     fn sid_of(&self, id: CharacterId) -> Option<Sid> {
