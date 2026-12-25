@@ -1,5 +1,5 @@
 [workspace]
-members = ["protocol"]
+members = ["protocol", "simulator"]
 resolver = "2"
 
 # The cryptography is unbearably slow without optimisation, also in tests.

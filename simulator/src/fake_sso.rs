@@ -1,0 +1,68 @@
+//! A stand-in for the EVE SSO, so that you can play without logging in.
+//!
+//! Its tokens look like CCP's, but are signed with a key of our own. The simulator trusts either
+//! this key or CCP's, never both.
+
+use crate::fake_sso_keys::PrivateKey;
+use eve_gq_protocol::{encoding::b64, gq::padded_hash, keys::RsaKey, proof::Character};
+use num_bigint::BigUint;
+use serde_json::json;
+
+/// CCP's key has this name. An attacker would use the same one.
+const KEY_ID: &str = "JWT-Signature-Key";
+
+/// How long CCP's tokens are valid, in seconds.
+const LIFETIME: u64 = 20 * 60;
+
+#[derive(Clone)]
+pub struct FakeSso {
+    pub public_key: RsaKey,
+    private_exponent: BigUint,
+}
+
+impl FakeSso {
+    pub fn new((modulus, private_exponent): PrivateKey) -> FakeSso {
+        let number = |hex: &str| BigUint::parse_bytes(hex.as_bytes(), 16).expect("valid hex");
+        FakeSso {
+            public_key: RsaKey {
+                kid: KEY_ID.into(),
+                n: number(modulus),
+                e: BigUint::from(65537u32),
+            },
+            private_exponent: number(private_exponent),
+        }
+    }
+
+    /// An access token with only `publicData`.
+    pub fn token(&self, character: &Character, client_id: &str, now: u64) -> String {
+        let header = json!({ "alg": "RS256", "kid": KEY_ID, "typ": "JWT" });
+        let payload = json!({
+            "scp": "publicData",
+            "jti": "00000000-0000-0000-0000-000000000000",
+            "kid": KEY_ID,
+            "sub": format!("CHARACTER:EVE:{}", character.id),
+            "azp": client_id,
+            "tenant": "tranquility",
+            "tier": "live",
+            "region": "world",
+            "aud": [client_id, "EVE Online"],
+            "name": character.name,
+            "owner": "c2ltdWxhdGVkIG93bmVyIGhhc2g=",
+            "exp": now + LIFETIME,
+            "iat": now,
+            "iss": "https://login.eveonline.com",
+        });
+        let text = format!("{}.{}", b64(header.to_string()), b64(payload.to_string()));
+        format!("{text}.{}", b64(self.sign(&text)))
+    }
+
+    /// RS256: raise the padded hash to the private exponent.
+    fn sign(&self, text: &str) -> Vec<u8> {
+        let key = &self.public_key;
+        let signature = padded_hash(key, text.as_bytes()).modpow(&self.private_exponent, &key.n);
+        let bytes = signature.to_bytes_be();
+        let mut out = vec![0; key.n.bits().div_ceil(8) as usize - bytes.len()];
+        out.extend(bytes);
+        out
+    }
+}
