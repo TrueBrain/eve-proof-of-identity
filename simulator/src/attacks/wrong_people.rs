@@ -59,12 +59,14 @@ pub const PRETEND_TO_BE_BOSS: Attack = Attack {
             Their token is real, but it is not the boss's.",
     guard: Guard::Check(Check::Character),
     protection:
-        "The member asks ESI who the boss is, and only accepts a proof from that character.",
+        "The member asks ESI who the boss is, and only accepts a proof from that character. Other \
+         answers are ignored, so the real boss still gets through.",
     run: pretend_to_be_boss,
 };
 
 fn pretend_to_be_boss(scene: &mut Scene) -> Attempt {
     scene.outside_attacker();
+    let boss_sid = scene.start_boss();
     let (member_sid, hello) = scene.start_member();
     scene.intercept(&hello);
     let proofs = scene.proofs(scene.other.id);
@@ -73,7 +75,17 @@ fn pretend_to_be_boss(scene: &mut Scene) -> Attempt {
         let proof = proofs.prove(session, Role::Boss, &mut dice);
         proof.expect("the token is a good one")
     };
-    let mut to_member = scene.answer_member(&member_sid, &hello, prove)?;
+    let mut to_member = match scene.answer_member(&member_sid, &hello, prove) {
+        Ok(fooled) => fooled,
+        Err(why) => {
+            // The real boss was just slower. The member is still waiting for them.
+            let hello =
+                hello.titled("The hello reaches the real boss", "The boss was just slower.");
+            let reply = scene.send(&hello, &boss_sid);
+            scene.stage.run(reply);
+            return Err(format!("{why} The real boss still gets through."));
+        }
+    };
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
     Ok(format!("The member thinks the attacker is the boss, and tells them “{text}”."))
 }

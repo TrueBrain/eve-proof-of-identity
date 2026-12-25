@@ -63,6 +63,14 @@ fn every_attack_works_when_its_guard_is_switched_off() {
     }
 }
 
+#[test]
+fn a_fake_boss_does_not_keep_the_member_from_the_real_one() {
+    let fake_boss = all().find(|attack| attack.id == "pretend-to-be-boss").unwrap();
+    let steps = attack(fake_boss, Protections::default()).story.steps;
+    let refused = steps.iter().position(|step| step.tone == Tone::Refused).unwrap();
+    assert!(steps[refused..].iter().any(|step| step.title == "Bobby is in"));
+}
+
 /// So every guard is needed: nothing else does its job as well.
 #[test]
 fn switching_off_all_other_guards_does_not_help() {

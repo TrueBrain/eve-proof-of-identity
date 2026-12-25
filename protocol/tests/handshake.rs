@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 
 const ALICE: u64 = 90_000_001;
 const BOB: u64 = 90_000_002;
+const MALLORY: u64 = 90_000_003;
 const FLEET: u64 = 1_099_511_627_776;
 
 struct Person {
@@ -155,6 +156,25 @@ fn a_bad_reply_does_not_keep_us_from_the_real_boss() {
     assert!(matches!(both.member_gets(&nonsense)[..], [Event::Ignored { .. }]));
     let events = both.handshake(&hello);
     assert!(matches!(both.member_gets(&sent(&events))[..], [Event::Open { .. }]));
+}
+
+/// This one knows who the boss is, so the keys match. But the proof is of another character.
+#[test]
+fn a_fake_boss_does_not_keep_us_from_the_real_one() {
+    let (mut both, hello) = start(&[ALICE, BOB], ALICE);
+    let (fake_sid, bob_sid) = (Sid::from("fake-sid"), sids().1);
+    let mut mallory = Person::new(MALLORY, "Mallory");
+    let mut fake = Boss::new(Room::new(FLEET, ALICE), fake_sid.clone(), BTreeSet::from([BOB]));
+    let reply = sent(&fake.receive(&bob_sid, &hello, &mut mallory.at(NOW)));
+    let events = both.member.receive(&fake_sid, &reply, &mut both.bob.at(NOW));
+    assert!(matches!(
+        events[..],
+        [Event::KeysAgreed { .. }, Event::ProofChecked { .. }, Event::Ignored { .. }]
+    ));
+
+    let events = both.handshake(&hello);
+    let events = both.member_gets(&sent(&events));
+    assert!(matches!(&events[..], [Event::Open { character, .. }] if character.id == ALICE));
 }
 
 #[test]

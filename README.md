@@ -77,6 +77,9 @@ characters, or log in with two or more of your own; the tokens stay in the brows
   the proof should have `publicData` only.
 * **The relay sees metadata**: IP addresses, who talks to whom and when, and roughly how much. It can
   also find the fleet ID by trying them all.
+* **Anyone in the room can keep the others busy.** A fake boss cannot keep members from the real one, as bad answers
+  are ignored. But every hello and every answer takes some work to check. To limit how many someone can send is up to
+  the relay and the app.
 * **The relay can always block.** It can drop messages or break a connection, but not read or change them.
 * **It only works as long as CCP signs with RSA** (RS256). If that changes, the GQ proof has to be replaced by
   something else.
