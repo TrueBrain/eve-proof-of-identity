@@ -1,9 +1,9 @@
 //! A channel only accepts the next message, exactly as it was sent.
 
 use eve_gq_protocol::{
-    channel::{CannotOpen, Channel, Keys},
-    proof::Role,
-    wire::Inner,
+    encryption::channel::{CannotOpen, Channel, Keys},
+    identity::Role,
+    messages::Inner,
 };
 
 fn pair() -> (Channel, Channel) {

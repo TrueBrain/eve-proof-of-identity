@@ -7,7 +7,7 @@ use crate::{
     stage::{hello, App, Stage},
     story::{lane_of, LaneRole, Tone, RELAY},
 };
-use eve_gq_protocol::{proof::CharacterId, wire::Sid};
+use eve_gq_protocol::{identity::CharacterId, messages::Sid};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;

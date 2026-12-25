@@ -14,14 +14,16 @@ use crate::{
     story::{lane_of, LaneRole, Story, Tone, ATTACKER, RELAY},
 };
 use eve_gq_protocol::{
-    boss::PENDING_TIMEOUT,
-    channel::Channel,
     encoding::{b64, unb64},
-    pake::{starting_point, KeyShare},
-    proof::{Character, CharacterId, Check, GqProofs, ProofSystem, Role, SessionId},
+    encryption::{
+        channel::Channel,
+        pake::{starting_point, KeyShare},
+        session::{establish, Ends},
+    },
+    handshake::PENDING_TIMEOUT,
+    identity::{Character, CharacterId, Check, GqProofs, ProofSystem, Role, SessionId},
+    messages::{Frame, Inner, Sid},
     room::Room,
-    session::{establish, Ends},
-    wire::{Frame, Inner, Sid},
 };
 use rand_core::OsRng;
 use serde::Serialize;

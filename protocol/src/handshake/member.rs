@@ -1,27 +1,15 @@
-//! The member's side of the handshake.
-//!
-//! ```text
-//! member                                         boss
-//!   | -- Hello: key share -----------------------> |
-//!   | <- Reply: key share, [proof as boss] ------- |
-//!   |    check it, or ignore this reply            |
-//!   | -- [proof as member] ----------------------> |
-//!   |                         check it, or close   |
-//!   | <- [ready] --------------------------------- |
-//!   | <----------------- [texts] ----------------> |        [...] = encrypted
-//! ```
-//!
-//! The boss goes first, so that members only reveal themselves to the real boss.
+//! The member's side of the handshake. See [`super`] for a picture of it.
 
+use super::{Context, Event, HANDSHAKE_TIMEOUT, PENDING_TIMEOUT};
 use crate::{
-    boss::{HANDSHAKE_TIMEOUT, PENDING_TIMEOUT},
-    channel::Channel,
-    event::{Context, Event},
-    pake::{starting_point, KeyShare},
-    proof::{Character, Expected, Role},
+    encryption::{
+        channel::Channel,
+        pake::{starting_point, KeyShare},
+        session::{establish, Ends},
+    },
+    identity::{Character, Expected, Role},
+    messages::{Frame, Inner, Sid},
     room::Room,
-    session::{establish, Ends},
-    wire::{Frame, Inner, Sid},
 };
 
 pub struct Member {
@@ -47,12 +35,14 @@ enum State {
     Closed,
 }
 
+/// The boss, once we know that it is really them.
 struct Peer {
     sid: Sid,
     character: Character,
     channel: Channel,
 }
 
+// What the app calls.
 impl Member {
     /// Start a handshake. Send the returned frame to everyone in the room.
     ///
@@ -60,8 +50,8 @@ impl Member {
     pub fn new(room: Room, my_sid: Sid, ctx: &mut Context) -> (Member, Frame) {
         let start = starting_point(&room.secret, &room.id, my_sid.as_bytes());
         let share = KeyShare::new(&start, ctx.rng);
-        let member =
-            Member { room, my_sid, share, state: State::WaitingForBoss { since: ctx.now } };
+        let state = State::WaitingForBoss { since: ctx.now };
+        let member = Member { room, my_sid, share, state };
         let hello = member.hello();
         (member, hello)
     }
@@ -71,25 +61,12 @@ impl Member {
     /// Send this every few seconds: the boss may not have been in the room yet the first time. The
     /// boss ignores hellos it has already seen.
     pub fn hello_again(&self) -> Option<Frame> {
-        match self.state {
-            State::WaitingForBoss { .. } => Some(self.hello()),
-            _ => None,
-        }
+        matches!(self.state, State::WaitingForBoss { .. }).then(|| self.hello())
     }
 
-    fn hello(&self) -> Frame {
-        Frame::Hello { share: self.share.public.to_vec() }
-    }
-
-    /// The boss, once the handshake is done.
-    pub fn boss(&self) -> Option<&Character> {
-        match &self.state {
-            State::Open { boss } => Some(&boss.character),
-            _ => None,
-        }
-    }
-
+    /// A frame arrived.
     pub fn receive(&mut self, from: &Sid, frame: &Frame, ctx: &mut Context) -> Vec<Event> {
+        // Take the state out. Every branch puts one back, or leaves us closed.
         match (std::mem::replace(&mut self.state, State::Closed), frame) {
             (state @ State::WaitingForBoss { .. }, Frame::Reply { share, sealed }) => {
                 // Anyone in the room can send a reply. A bad one is ignored, and we keep waiting.
@@ -115,10 +92,25 @@ impl Member {
 
     /// Encrypt a text for the boss. `None` if the handshake is not done.
     pub fn say(&mut self, text: &str) -> Option<Event> {
-        let State::Open { boss } = &mut self.state else {
-            return None;
+        match &mut self.state {
+            State::Open { boss } => Some(boss.send(&Inner::Text { text: text.into() })),
+            _ => None,
+        }
+    }
+
+    /// Call this every few seconds, to give up if the boss takes too long.
+    pub fn tick(&mut self, now: u64) -> Vec<Event> {
+        let deadline = match self.state {
+            State::WaitingForBoss { since } => since + HANDSHAKE_TIMEOUT,
+            // The boss may keep us waiting until ESI lists us in the fleet.
+            State::WaitingForReady { since, .. } => since + HANDSHAKE_TIMEOUT + PENDING_TIMEOUT,
+            State::Open { .. } | State::Closed => return vec![],
         };
-        Some(boss.send(&Inner::Text { text: text.into() }))
+        if now < deadline {
+            return vec![];
+        }
+        self.state = State::Closed;
+        vec![Event::GaveUp { why: "the boss did not answer in time".into() }]
     }
 
     /// The relay says that this connection is gone.
@@ -126,10 +118,30 @@ impl Member {
         match &self.state {
             State::WaitingForReady { boss, .. } | State::Open { boss } if boss.sid == *sid => {
                 self.state = State::Closed;
-                vec![closed(sid, "the boss disconnected")]
+                vec![Event::closed(sid, "the boss disconnected")]
             }
             _ => vec![],
         }
+    }
+
+    /// The boss, once the handshake is done.
+    pub fn boss(&self) -> Option<&Character> {
+        match &self.state {
+            State::Open { boss } => Some(&boss.character),
+            _ => None,
+        }
+    }
+
+    /// Is this over? If we are still in the fleet: reconnect to try again.
+    pub fn is_closed(&self) -> bool {
+        matches!(self.state, State::Closed)
+    }
+}
+
+// The steps of the handshake.
+impl Member {
+    fn hello(&self) -> Frame {
+        Frame::Hello { share: self.share.public.to_vec() }
     }
 
     fn on_reply(
@@ -139,26 +151,29 @@ impl Member {
         sealed: &[u8],
         ctx: &mut Context,
     ) -> Vec<Event> {
+        // Do they know who our boss is? If not, the keys differ and we cannot decrypt it.
         let ends = Ends { member: &self.my_sid, boss: from };
         let established = establish(&self.room, Role::Member, &self.share, share, ends);
         let Some((session, mut channel)) = established else {
-            return ignored(from, "malformed key share");
+            return vec![Event::ignored(from, "malformed key share")];
         };
         let Ok(Inner::Proof { proof }) = channel.open(sealed) else {
-            return ignored(from, "cannot decrypt it: they do not know who our boss is");
+            let why = "cannot decrypt it: they do not know who our boss is";
+            return vec![Event::ignored(from, why)];
         };
-        let keys_agreed = Event::KeysAgreed { peer: from.clone(), session };
+        let mut events = vec![Event::KeysAgreed { peer: from.clone(), session }];
 
+        // Are they our boss?
         let expected = Expected { session, role: Role::Boss, character: Some(self.room.boss) };
         let report = ctx.proofs.verify(&proof, &expected, ctx.now);
         let accepted = report.accepted().cloned();
-        let checked = Event::ProofChecked { peer: from.clone(), report };
-        let mut events = vec![keys_agreed, checked];
-
+        events.push(Event::ProofChecked { peer: from.clone(), report });
         let Some(character) = accepted else {
-            events.extend(ignored(from, "this is not our boss"));
+            events.push(Event::ignored(from, "this is not our boss"));
             return events;
         };
+
+        // They are. Now it is our turn to prove who we are.
         let mut boss = Peer { sid: from.clone(), character, channel };
         match ctx.proofs.prove(&session, Role::Member, ctx.rng) {
             Ok(proof) => {
@@ -177,7 +192,7 @@ impl Member {
                 self.state = State::Open { boss };
                 vec![Event::Open { peer, character }]
             }
-            Ok(Inner::Goodbye { why }) => vec![closed(&boss.sid, &why)],
+            Ok(Inner::Goodbye { why }) => vec![Event::closed(&boss.sid, &why)],
             _ => self.close(boss, "expected 'ready', got something else"),
         }
     }
@@ -189,38 +204,16 @@ impl Member {
                 self.state = State::Open { boss };
                 vec![Event::Text { peer, text }]
             }
-            Ok(Inner::Goodbye { why }) => vec![closed(&boss.sid, &why)],
+            Ok(Inner::Goodbye { why }) => vec![Event::closed(&boss.sid, &why)],
             _ => self.close(boss, "a message was repeated, skipped or changed"),
         }
-    }
-
-    /// Call this every few seconds, to give up if the boss takes too long.
-    pub fn tick(&mut self, now: u64) -> Vec<Event> {
-        let too_long = match self.state {
-            State::WaitingForBoss { since } => now >= since + HANDSHAKE_TIMEOUT,
-            // The boss may keep us waiting until ESI lists us in the fleet.
-            State::WaitingForReady { since, .. } => {
-                now >= since + HANDSHAKE_TIMEOUT + PENDING_TIMEOUT
-            }
-            State::Open { .. } | State::Closed => false,
-        };
-        if !too_long {
-            return vec![];
-        }
-        self.state = State::Closed;
-        vec![Event::GaveUp { why: "the boss did not answer in time".into() }]
-    }
-
-    /// Is this over? If we are still in the fleet: reconnect to try again.
-    pub fn is_closed(&self) -> bool {
-        matches!(self.state, State::Closed)
     }
 
     /// End the session, and tell the boss.
     fn close(&mut self, mut boss: Peer, why: &str) -> Vec<Event> {
         self.state = State::Closed;
         let goodbye = boss.send(&Inner::Goodbye { why: why.into() });
-        vec![closed(&boss.sid, why), goodbye]
+        vec![Event::closed(&boss.sid, why), goodbye]
     }
 }
 
@@ -229,12 +222,4 @@ impl Peer {
         let sealed = self.channel.seal(inner);
         Event::Send { to: self.sid.clone(), frame: Frame::Sealed { sealed } }
     }
-}
-
-fn closed(peer: &Sid, why: &str) -> Event {
-    Event::Closed { peer: peer.clone(), why: why.into() }
-}
-
-fn ignored(peer: &Sid, why: &str) -> Vec<Event> {
-    vec![Event::Ignored { peer: peer.clone(), why: why.into() }]
 }

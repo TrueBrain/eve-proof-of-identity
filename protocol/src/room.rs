@@ -1,6 +1,6 @@
 //! How the members of a fleet find each other on the relay, and what they know that it does not.
 
-use crate::{encoding::lp, proof::CharacterId};
+use crate::{encoding::lp, identity::CharacterId};
 use argon2::{Algorithm, Argon2, Params, Version};
 
 /// What a client derives from its own ESI call, `GET /characters/{id}/fleet`.
@@ -13,7 +13,7 @@ pub struct Room {
     pub id: [u8; 32],
     /// Who is the boss, according to ESI.
     pub boss: CharacterId,
-    /// What the fleet knows and the relay does not. See [`crate::pake`].
+    /// What the fleet knows and the relay does not. See [`crate::encryption::pake`].
     pub secret: Vec<u8>,
 }
 

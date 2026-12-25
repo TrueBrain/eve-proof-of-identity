@@ -4,7 +4,10 @@
 //! this key or CCP's, never both.
 
 use crate::fake_sso_keys::PrivateKey;
-use eve_gq_protocol::{encoding::b64, gq::padded_hash, keys::RsaKey, proof::Character};
+use eve_gq_protocol::{
+    encoding::b64,
+    identity::{ccp_keys::RsaKey, gq::padded_hash, Character},
+};
 use num_bigint::BigUint;
 use serde_json::json;
 

@@ -1,4 +1,4 @@
-//! CCP's public keys, as published on https://login.eveonline.com/oauth/jwks
+//! CCP's public keys, as published on <https://login.eveonline.com/oauth/jwks>
 
 use crate::encoding::unb64;
 use num_bigint::BigUint;

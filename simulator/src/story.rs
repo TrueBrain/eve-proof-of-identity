@@ -3,7 +3,7 @@
 use crate::cast::Cast;
 use eve_gq_protocol::{
     encoding::unb64,
-    proof::{Character, CharacterId, CheckResult},
+    identity::{Character, CharacterId, CheckResult},
 };
 use serde::Serialize;
 use serde_json::Value;

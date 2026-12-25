@@ -2,7 +2,10 @@
 
 #![allow(dead_code)] // not every test file uses all of it
 
-use eve_gq_protocol::{encoding::b64, gq::padded_hash, keys::RsaKey};
+use eve_gq_protocol::{
+    encoding::b64,
+    identity::{ccp_keys::RsaKey, gq::padded_hash},
+};
 use num_bigint::BigUint;
 use rand_core::{CryptoRng, RngCore};
 use serde_json::{json, Value};

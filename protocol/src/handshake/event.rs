@@ -1,11 +1,8 @@
-//! What goes into, and comes out of, [`crate::member::Member`] and [`crate::boss::Boss`].
-//!
-//! Both are plain state machines. You feed them the frames that arrive, and act on the events they
-//! return. They never touch the network, the clock or the system's randomness themselves.
+//! What goes into, and comes out of, [`super::Member`] and [`super::Boss`].
 
 use crate::{
-    proof::{Character, ProofSystem, Report, SessionId},
-    wire::{Frame, Sid},
+    identity::{Character, ProofSystem, Report, SessionId},
+    messages::{Frame, Sid},
 };
 use rand_core::CryptoRngCore;
 
@@ -38,4 +35,14 @@ pub enum Event {
     Closed { peer: Sid, why: String },
     /// The member only: the boss did not answer. Reconnect to try again.
     GaveUp { why: String },
+}
+
+impl Event {
+    pub(super) fn ignored(peer: &Sid, why: &str) -> Event {
+        Event::Ignored { peer: peer.clone(), why: why.into() }
+    }
+
+    pub(super) fn closed(peer: &Sid, why: &str) -> Event {
+        Event::Closed { peer: peer.clone(), why: why.into() }
+    }
 }

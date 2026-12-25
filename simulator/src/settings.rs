@@ -4,7 +4,7 @@
 //! into using them. Everything here works from the outside.
 
 use eve_gq_protocol::{
-    proof::{CharacterId, Check, Expected, GqProofs, ProofSystem, Report, Role, SessionId},
+    identity::{CharacterId, Check, Expected, GqProofs, ProofSystem, Report, Role, SessionId},
     room::Room,
 };
 use rand_core::CryptoRngCore;

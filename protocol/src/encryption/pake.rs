@@ -15,11 +15,11 @@
 //! guess per handshake.
 //!
 //! This does NOT prove who anybody is, as everyone in the fleet knows the secret. That is what
-//! [`crate::proof`] is for. This only hides the boss from those who do not already know who it is.
+//! [`crate::identity`] is for. This only hides the boss from those who do not already know who it is.
 //!
 //! Follows draft-irtf-cfrg-cpace-21, suite CPACE-RISTR255-SHA512, initiator-responder mode.
 
-use crate::proof::Role;
+use crate::identity::Role;
 use curve25519_dalek::{
     ristretto::{CompressedRistretto, RistrettoPoint},
     scalar::Scalar,
@@ -104,5 +104,5 @@ fn lv(bytes: &[u8]) -> Vec<u8> {
 
 // In a file of its own, but part of this module: it tests functions that are private.
 #[cfg(test)]
-#[path = "../tests/unit/pake.rs"]
+#[path = "../../tests/unit/pake.rs"]
 mod tests;

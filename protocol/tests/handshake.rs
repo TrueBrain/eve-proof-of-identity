@@ -4,12 +4,10 @@ mod common;
 
 use common::*;
 use eve_gq_protocol::{
-    boss::{Boss, HANDSHAKE_TIMEOUT, PENDING_TIMEOUT},
-    event::{Context, Event},
-    member::Member,
-    proof::GqProofs,
+    handshake::{Boss, Context, Event, Member, HANDSHAKE_TIMEOUT, PENDING_TIMEOUT},
+    identity::GqProofs,
+    messages::{Frame, Sid},
     room::Room,
-    wire::{Frame, Sid},
 };
 use std::collections::BTreeSet;
 

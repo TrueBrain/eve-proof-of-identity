@@ -1,12 +1,14 @@
 //! From two key shares to an encrypted channel.
 
 use crate::{
-    channel::{Channel, Keys},
     encoding::lp,
-    pake::KeyShare,
-    proof::{Role, SessionId},
+    encryption::{
+        channel::{Channel, Keys},
+        pake::KeyShare,
+    },
+    identity::{Role, SessionId},
+    messages::Sid,
     room::Room,
-    wire::Sid,
 };
 use hkdf::Hkdf;
 use sha2::{Digest, Sha256};

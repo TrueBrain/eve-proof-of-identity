@@ -4,7 +4,7 @@
 
 use eve_gq_protocol::{
     encoding::b64,
-    wire::{FromRelay, Sid, ToRelay},
+    messages::{FromRelay, Sid, ToRelay},
 };
 use rand_core::{OsRng, RngCore};
 use std::collections::BTreeMap;

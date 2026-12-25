@@ -1,9 +1,9 @@
 //! Who takes part: simulated characters, or real ones that logged in with the EVE SSO.
 
 use crate::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP};
-use eve_gq_protocol::{
-    keys::{rsa_keys_from_jwks, RsaKey},
-    proof::{Character, CharacterId, Expected, GqProofs, ProofSystem, Role, SessionId},
+use eve_gq_protocol::identity::{
+    ccp_keys::{rsa_keys_from_jwks, RsaKey},
+    Character, CharacterId, Expected, GqProofs, ProofSystem, Role, SessionId,
 };
 use rand_core::OsRng;
 use std::{cell::RefCell, collections::BTreeSet};

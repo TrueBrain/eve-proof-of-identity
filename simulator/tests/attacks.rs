@@ -1,6 +1,6 @@
 //! Every attack fails, and it is the guard we say it is that stops it.
 
-use eve_gq_protocol::{encoding::b64, proof::Character};
+use eve_gq_protocol::{encoding::b64, identity::Character};
 use eve_gq_simulator::{
     attacks::{run, Attack, Guard, Outcome, ATTACKS},
     cast::Cast,

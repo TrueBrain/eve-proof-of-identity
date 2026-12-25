@@ -5,7 +5,7 @@ be sure who is on the other side, without having to trust that relay, or any oth
 
 EVE Online already gives every player a signed statement of who they are: the token of the EVE SSO.
 You cannot simply show that to someone, as they could then use it to pass for you. With a
-[GQ proof](protocol/src/gq.rs) you can prove that you have CCP's signature, without showing it.
+[GQ proof](protocol/src/identity/gq.rs) you can prove that you have CCP's signature, without showing it.
 
 This is a proof of concept. It runs completely in your browser: the relay, the apps, ESI, and
 the attackers who try to break it.
@@ -50,9 +50,9 @@ the order that [`protocol/src/lib.rs`](protocol/src/lib.rs) lists them.
 
 1. **Find each other.** ESI tells both which fleet they are in, and who the boss is. The hash of the
    fleet ID is the name of the room on the relay.
-2. **Agree on a key**, with a [PAKE](protocol/src/pake.rs). This only works out if both know who the
+2. **Agree on a key**, with a [PAKE](protocol/src/encryption/pake.rs). This only works out if both know who the
    boss is. To the relay it all looks random, and gives nothing to test a guess on.
-3. **Prove who you are**, with a [GQ proof](protocol/src/proof.rs) that is bound to this session and
+3. **Prove who you are**, with a [GQ proof](protocol/src/identity/proof.rs) that is bound to this session and
    this role. The boss goes first, so members only reveal themselves to the real boss.
 4. **Check the fleet.** The member checks that it is the boss, the boss that it is a member.
 
@@ -68,7 +68,7 @@ the order that [`protocol/src/lib.rs`](protocol/src/lib.rs) lists them.
   also find the fleet ID by trying them all.
 * **The relay can always block.** It can drop messages or break a connection, but not read or change them.
 * **It only works as long as CCP signs with RSA** (RS256). If that changes,
-  [`GqProofs`](protocol/src/proof.rs) has to be replaced by something else.
+  [`GqProofs`](protocol/src/identity/proof.rs) has to be replaced by something else.
 * **It had no independent review, and is not constant-time.** The GQ code uses a general big-number library. Do not
   use this for real before both are fixed.
 

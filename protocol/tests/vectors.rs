@@ -9,15 +9,15 @@ mod common;
 
 use common::*;
 use eve_gq_protocol::{
-    boss::Boss,
     encoding::b64,
-    event::{Context, Event},
-    member::Member,
-    pake::{starting_point, KeyShare},
-    proof::{Expected, GqProofs, ProofSystem, Report, Role, SessionId},
+    encryption::{
+        pake::{starting_point, KeyShare},
+        session::{derive_keys, session_id, Ends},
+    },
+    handshake::{Boss, Context, Event, Member},
+    identity::{Expected, GqProofs, ProofSystem, Report, Role, SessionId},
+    messages::{Frame, Sid},
     room::Room,
-    session::{derive_keys, session_id, Ends},
-    wire::{Frame, Sid},
 };
 use rand_core::CryptoRngCore;
 use serde_json::json;

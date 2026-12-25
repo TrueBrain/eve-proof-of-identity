@@ -1,6 +1,9 @@
 //! OpenPubkey made this proof (see tools/openpubkey-check). Our code has to agree that it is valid.
 
-use eve_gq_protocol::{encoding::unb64, gq, keys::RsaKey};
+use eve_gq_protocol::{
+    encoding::unb64,
+    identity::{ccp_keys::RsaKey, gq},
+};
 use num_bigint::BigUint;
 
 #[test]

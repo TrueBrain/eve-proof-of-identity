@@ -7,13 +7,11 @@ use crate::{
     story::{lane_of, short, Story, Tone, RELAY},
 };
 use eve_gq_protocol::{
-    boss::Boss,
     encoding::{b64, unb64},
-    event::{Context, Event},
-    member::Member,
-    proof::{Character, CharacterId},
+    handshake::{Boss, Context, Event, Member},
+    identity::{Character, CharacterId},
+    messages::{Frame, FromRelay, Sid, ToRelay},
     room::Room,
-    wire::{Frame, FromRelay, Sid, ToRelay},
 };
 use rand_core::OsRng;
 use serde_json::{json, Value};

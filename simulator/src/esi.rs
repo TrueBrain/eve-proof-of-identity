@@ -1,6 +1,6 @@
 //! A stand-in for ESI. It knows about one fleet.
 
-use eve_gq_protocol::proof::CharacterId;
+use eve_gq_protocol::identity::CharacterId;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug)]

@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use eve_gq_protocol::{
     encoding::{b64, unb64},
-    proof::{Check, Expected, GqProofs, ProofSystem, Report, Role, SessionId},
+    identity::{Check, Expected, GqProofs, ProofSystem, Report, Role, SessionId},
 };
 use serde_json::{json, Value};
 

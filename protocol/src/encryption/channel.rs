@@ -5,7 +5,7 @@
 //! message that is repeated, skipped, reordered or changed cannot be decrypted. The channel is then
 //! closed for good.
 
-use crate::{encoding::lp, proof::Role, wire::Inner};
+use crate::{encoding::lp, identity::Role, messages::Inner};
 use chacha20poly1305::{aead::Aead, ChaCha20Poly1305, KeyInit};
 
 /// The two keys of a session, both known to both sides.

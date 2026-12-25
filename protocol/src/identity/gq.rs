@@ -32,7 +32,7 @@
 //! NOTE: `num-bigint` does not run in constant time. That is fine for a proof of concept. A real
 //! client should use a constant-time library for everything that touches `sig`, `Q` or `r`.
 
-use crate::keys::RsaKey;
+use crate::identity::ccp_keys::RsaKey;
 use num_bigint::BigUint;
 use rand_core::CryptoRngCore;
 use sha2::{Digest, Sha256};
@@ -173,5 +173,5 @@ fn random_below(n: &BigUint, rng: &mut dyn CryptoRngCore) -> BigUint {
 
 // In a file of its own, but part of this module: it tests functions that are private.
 #[cfg(test)]
-#[path = "../tests/unit/gq.rs"]
+#[path = "../../tests/unit/gq.rs"]
 mod tests;

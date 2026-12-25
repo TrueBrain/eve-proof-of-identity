@@ -59,7 +59,7 @@ pub enum Frame {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Inner {
-    /// An identity proof. See [`crate::proof`].
+    /// An identity proof. See [`crate::identity`].
     Proof { proof: String },
     /// Boss to member: you are in.
     Ready,
