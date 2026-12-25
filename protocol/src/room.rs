@@ -19,11 +19,7 @@ pub struct Room {
 
 impl Room {
     pub fn new(fleet_id: u64, boss: CharacterId) -> Room {
-        Room {
-            id: room_id(fleet_id),
-            boss,
-            secret: secret(fleet_id, boss),
-        }
+        Room { id: room_id(fleet_id), boss, secret: secret(fleet_id, boss) }
     }
 }
 
@@ -38,7 +34,5 @@ fn room_id(fleet_id: u64) -> [u8; 32] {
 }
 
 fn secret(fleet_id: u64, boss: CharacterId) -> Vec<u8> {
-    [fleet_id, boss]
-        .map(|number| lp(number.to_string().as_bytes()))
-        .concat()
+    [fleet_id, boss].map(|number| lp(number.to_string().as_bytes())).concat()
 }

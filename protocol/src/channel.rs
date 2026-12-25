@@ -35,23 +35,15 @@ impl Channel {
             Role::Boss => (&keys.boss_to_member, &keys.member_to_boss),
             Role::Member => (&keys.member_to_boss, &keys.boss_to_member),
         };
-        let direction = |key: &[u8; 32]| Direction {
-            cipher: ChaCha20Poly1305::new(key.into()),
-            next: Some(0),
-        };
-        Channel {
-            sending: direction(sending),
-            receiving: direction(receiving),
-        }
+        let direction =
+            |key: &[u8; 32]| Direction { cipher: ChaCha20Poly1305::new(key.into()), next: Some(0) };
+        Channel { sending: direction(sending), receiving: direction(receiving) }
     }
 
     pub fn seal(&mut self, inner: &Inner) -> Vec<u8> {
         let number = self.sending.next.expect("sending never fails");
         self.sending.next = Some(number + 1);
-        let encrypted = self
-            .sending
-            .cipher
-            .encrypt(&nonce(number), pad(inner).as_slice());
+        let encrypted = self.sending.cipher.encrypt(&nonce(number), pad(inner).as_slice());
         encrypted.expect("only fails above 256 GB")
     }
 
@@ -96,14 +88,8 @@ mod tests {
     use super::*;
 
     fn pair() -> (Channel, Channel) {
-        let keys = Keys {
-            boss_to_member: [1; 32],
-            member_to_boss: [2; 32],
-        };
-        (
-            Channel::new(&keys, Role::Boss),
-            Channel::new(&keys, Role::Member),
-        )
+        let keys = Keys { boss_to_member: [1; 32], member_to_boss: [2; 32] };
+        (Channel::new(&keys, Role::Boss), Channel::new(&keys, Role::Member))
     }
 
     fn text(text: &str) -> Inner {
@@ -143,14 +129,7 @@ mod tests {
 
     #[test]
     fn the_length_does_not_give_the_name_away() {
-        let proof = |len| {
-            pair()
-                .0
-                .seal(&Inner::Proof {
-                    proof: "x".repeat(len),
-                })
-                .len()
-        };
+        let proof = |len| pair().0.seal(&Inner::Proof { proof: "x".repeat(len) }).len();
         assert_eq!(proof(6000), proof(7000));
     }
 }

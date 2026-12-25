@@ -72,11 +72,7 @@ pub struct Story {
 
 impl Story {
     pub fn lane(&mut self, id: impl Into<String>, name: &str, role: LaneRole) {
-        self.lanes.push(Lane {
-            id: id.into(),
-            name: name.into(),
-            role,
-        });
+        self.lanes.push(Lane { id: id.into(), name: name.into(), role });
     }
 
     pub fn is_evil(&self, lane: &str) -> bool {
@@ -109,10 +105,7 @@ impl Story {
         let mut secrets = Vec::new();
         for Character { id, name } in &cast.characters {
             secrets.push((format!("the name of {name}"), name.as_bytes().to_vec()));
-            secrets.push((
-                format!("the character ID of {name}"),
-                id.to_string().into_bytes(),
-            ));
+            secrets.push((format!("the character ID of {name}"), id.to_string().into_bytes()));
         }
         for token in cast.used_tokens.borrow().iter() {
             let signature = token.rsplit('.').next().unwrap_or_default();

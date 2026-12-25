@@ -38,10 +38,7 @@ pub fn rsa_keys_from_jwks(jwks: &str) -> Result<Vec<RsaKey>, String> {
             return Err(format!("RSA key {} is malformed", jwk.kid));
         };
         if n.bits() < 2048 || e != BigUint::from(65537u32) {
-            return Err(format!(
-                "RSA key {} is not a 2048+ bit key with exponent 65537",
-                jwk.kid
-            ));
+            return Err(format!("RSA key {} is not a 2048+ bit key with exponent 65537", jwk.kid));
         }
         keys.push(RsaKey { kid: jwk.kid, n, e });
     }

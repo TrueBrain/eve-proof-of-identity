@@ -29,43 +29,19 @@ type Outcome = Result<(), String>;
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum Action {
     StartRelay,
-    CreateFleet {
-        boss: CharacterId,
-        members: BTreeSet<CharacterId>,
-    },
-    SetInFleet {
-        id: CharacterId,
-        in_fleet: bool,
-    },
-    ChangeBoss {
-        id: CharacterId,
-    },
-    Connect {
-        id: CharacterId,
-    },
-    Disconnect {
-        id: CharacterId,
-    },
-    Say {
-        id: CharacterId,
-        text: String,
-    },
-    Wait {
-        seconds: u64,
-    },
+    CreateFleet { boss: CharacterId, members: BTreeSet<CharacterId> },
+    SetInFleet { id: CharacterId, in_fleet: bool },
+    ChangeBoss { id: CharacterId },
+    Connect { id: CharacterId },
+    Disconnect { id: CharacterId },
+    Say { id: CharacterId, text: String },
+    Wait { seconds: u64 },
 }
 
 impl Simulation {
     pub fn new(cast: Cast, settings: Settings, now: u64) -> Simulation {
         let stage = Stage::new(now);
-        Simulation {
-            cast,
-            settings,
-            stage,
-            esi: None,
-            relay_is_on: false,
-            ahead: 0,
-        }
+        Simulation { cast, settings, stage, esi: None, relay_is_on: false, ahead: 0 }
     }
 
     /// `now` is the real time, in seconds since 1970.
@@ -86,11 +62,7 @@ impl Simulation {
 
     /// Tokens are valid for 20 minutes. Every app replaces its own in time.
     fn refresh_tokens(&mut self) -> Outcome {
-        let ids = self
-            .stage
-            .clients
-            .values()
-            .map(|client| client.character.id);
+        let ids = self.stage.clients.values().map(|client| client.character.id);
         for id in ids.collect::<Vec<_>>() {
             let proofs = self.proofs(id)?;
             let mut clients = self.stage.clients.values_mut();
@@ -130,11 +102,7 @@ impl Simulation {
         let name = self.cast.character(boss)?.name.clone();
         // In EVE these are numbers that count up.
         let fleet_id = 1_000_000_000_000 + self.stage.now;
-        self.esi = Some(Esi {
-            fleet_id,
-            boss,
-            members,
-        });
+        self.esi = Some(Esi { fleet_id, boss, members });
         self.arrange_lanes(boss);
         let title = format!("{name} forms a fleet");
         let explain =
@@ -175,9 +143,7 @@ impl Simulation {
             format!("{name} leaves the fleet")
         };
         let explain = "In the game. The boss's app only finds out when it asks ESI again.";
-        self.stage
-            .story
-            .step(&lane_of(id), Tone::Neutral, &title, explain);
+        self.stage.story.step(&lane_of(id), Tone::Neutral, &title, explain);
         Ok(())
     }
 
@@ -212,12 +178,7 @@ impl Simulation {
         let title = format!("{} disconnects", self.cast.character(id)?.name);
         self.stage
             .story
-            .step(
-                &lane_of(id),
-                Tone::Neutral,
-                &title,
-                "The relay tells the others in the room.",
-            )
+            .step(&lane_of(id), Tone::Neutral, &title, "The relay tells the others in the room.")
             .fact("status", "disconnected");
         self.stage.disconnect(&sid);
         Ok(())
@@ -242,18 +203,13 @@ impl Simulation {
         }
         esi.boss = id;
         let clients: Vec<_> = self.stage.clients.iter().collect();
-        let connected: Vec<_> = clients
-            .iter()
-            .map(|(_, client)| client.character.id)
-            .collect();
+        let connected: Vec<_> = clients.iter().map(|(_, client)| client.character.id).collect();
         let sids: Vec<Sid> = clients.into_iter().map(|(sid, _)| sid.clone()).collect();
 
         self.arrange_lanes(id);
         let title = format!("{name} is the new boss");
         let explain = "Every app sees this in ESI, drops its session and starts again.";
-        self.stage
-            .story
-            .step(&lane_of(id), Tone::Neutral, &title, explain);
+        self.stage.story.step(&lane_of(id), Tone::Neutral, &title, explain);
         for sid in sids {
             self.stage.disconnect(&sid);
         }
@@ -308,9 +264,8 @@ impl Simulation {
     fn reconnect_closed(&mut self) -> Outcome {
         let clients = self.stage.clients.iter();
         let closed = clients.filter(|(_, client)| is_closed(&client.app));
-        let closed: Vec<_> = closed
-            .map(|(sid, client)| (sid.clone(), client.character.id))
-            .collect();
+        let closed: Vec<_> =
+            closed.map(|(sid, client)| (sid.clone(), client.character.id)).collect();
         for (sid, id) in closed {
             let in_fleet = self.esi.as_ref().and_then(|esi| esi.fleet_of(id)).is_some();
             if in_fleet {
@@ -336,13 +291,7 @@ impl Simulation {
         match self.settings.check_fleet {
             true => esi.fleet_members(esi.boss),
             // Switched off: everybody is welcome.
-            false => Some(
-                self.cast
-                    .characters
-                    .iter()
-                    .map(|character| character.id)
-                    .collect(),
-            ),
+            false => Some(self.cast.characters.iter().map(|character| character.id).collect()),
         }
     }
 
@@ -356,9 +305,7 @@ impl Simulation {
     pub fn status(&self) -> Value {
         let characters = self.cast.characters.iter().map(|character| {
             let sid = self.sid_of(character.id);
-            let app = sid
-                .and_then(|sid| self.stage.clients.get(&sid))
-                .map(|client| &client.app);
+            let app = sid.and_then(|sid| self.stage.clients.get(&sid)).map(|client| &client.app);
             let esi = self.esi.as_ref();
             json!({
                 "id": character.id,

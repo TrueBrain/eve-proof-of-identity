@@ -52,15 +52,8 @@ impl ProofSystem for Recorder {
 
 fn recorder(id: u64, name: &str) -> Recorder {
     let token = token(&claims(id, name));
-    let inner = GqProofs {
-        token,
-        ccp_keys: vec![jwk()],
-        client_id: CLIENT_ID.into(),
-    };
-    Recorder {
-        inner,
-        made: RefCell::default(),
-    }
+    let inner = GqProofs { token, ccp_keys: vec![jwk()], client_id: CLIENT_ID.into() };
+    Recorder { inner, made: RefCell::default() }
 }
 
 fn sent(events: Vec<Event>) -> Frame {
@@ -75,23 +68,13 @@ fn sent(events: Vec<Event>) -> Frame {
 fn handshake() {
     let (boss_sid, member_sid): (Sid, Sid) = ("boss-sid".into(), "member-sid".into());
     let (alice, bob) = (recorder(ALICE, "Alice"), recorder(BOB, "Bob"));
-    let (mut boss_random, mut member_random) = (
-        TestRandom::starting_at(BOSS_RANDOM),
-        TestRandom::starting_at(0),
-    );
+    let (mut boss_random, mut member_random) =
+        (TestRandom::starting_at(BOSS_RANDOM), TestRandom::starting_at(0));
     let room = Room::new(FLEET, ALICE);
 
     // The handshake itself.
-    let mut boss_ctx = Context {
-        proofs: &alice,
-        now: NOW,
-        rng: &mut boss_random,
-    };
-    let mut member_ctx = Context {
-        proofs: &bob,
-        now: NOW,
-        rng: &mut member_random,
-    };
+    let mut boss_ctx = Context { proofs: &alice, now: NOW, rng: &mut boss_random };
+    let mut member_ctx = Context { proofs: &bob, now: NOW, rng: &mut member_random };
     let mut boss = Boss::new(room.clone(), boss_sid.clone(), BTreeSet::from([ALICE, BOB]));
     let (mut member, hello) = Member::new(room.clone(), member_sid.clone(), &mut member_ctx);
     let reply = sent(boss.receive(&member_sid, &hello, &mut boss_ctx));
@@ -107,10 +90,7 @@ fn handshake() {
     let boss_share = KeyShare::new(&start, &mut TestRandom::starting_at(BOSS_RANDOM));
     let agreed = member_share.agree(Role::Member, &boss_share.public, member_sid.as_bytes());
     let agreed = agreed.unwrap();
-    let ends = Ends {
-        member: &member_sid,
-        boss: &boss_sid,
-    };
+    let ends = Ends { member: &member_sid, boss: &boss_sid };
     let session = session_id(&room, &ends, &member_share.public, &boss_share.public);
     let keys = derive_keys(&agreed, &session);
 
@@ -155,8 +135,5 @@ fn handshake() {
         std::fs::write(path, &vectors).unwrap();
     }
     let committed = std::fs::read_to_string(path).unwrap();
-    assert!(
-        committed == vectors,
-        "vectors/handshake.json no longer matches the protocol"
-    );
+    assert!(committed == vectors, "vectors/handshake.json no longer matches the protocol");
 }

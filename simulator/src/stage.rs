@@ -56,10 +56,7 @@ pub struct Stage {
 
 impl Stage {
     pub fn new(now: u64) -> Stage {
-        Stage {
-            now,
-            ..Stage::default()
-        }
+        Stage { now, ..Stage::default() }
     }
 
     /// Connect to the relay, and join a room.
@@ -101,14 +98,7 @@ impl Stage {
     ) -> Sid {
         let sid = self.start_app(who, &room);
         let app = App::Boss(Boss::new(room, sid.clone(), members));
-        self.clients.insert(
-            sid.clone(),
-            Client {
-                character: who.clone(),
-                app,
-                proofs,
-            },
-        );
+        self.clients.insert(sid.clone(), Client { character: who.clone(), app, proofs });
         sid
     }
 
@@ -120,21 +110,10 @@ impl Stage {
         proofs: WeakenedProofs,
     ) -> (Sid, Message) {
         let sid = self.start_app(who, &room);
-        let mut ctx = Context {
-            proofs: &proofs,
-            now: self.now,
-            rng: &mut OsRng,
-        };
+        let mut ctx = Context { proofs: &proofs, now: self.now, rng: &mut OsRng };
         let (member, frame) = Member::new(room, sid.clone(), &mut ctx);
         let app = App::Member(member);
-        self.clients.insert(
-            sid.clone(),
-            Client {
-                character: who.clone(),
-                app,
-                proofs,
-            },
-        );
+        self.clients.insert(sid.clone(), Client { character: who.clone(), app, proofs });
         (sid.clone(), hello(sid, frame))
     }
 
@@ -156,15 +135,9 @@ impl Stage {
     pub fn run(&mut self, messages: impl IntoIterator<Item = Message>) {
         let mut queue = VecDeque::from_iter(messages);
         while let Some(message) = queue.pop_front() {
-            let send = ToRelay::Send {
-                to: message.to.clone(),
-                frame: message.frame.clone(),
-            };
+            let send = ToRelay::Send { to: message.to.clone(), frame: message.frame.clone() };
             let deliveries = self.relay.receive(&message.from, send);
-            let lanes = deliveries
-                .iter()
-                .map(|(sid, _)| self.lanes[sid].clone())
-                .collect();
+            let lanes = deliveries.iter().map(|(sid, _)| self.lanes[sid].clone()).collect();
             self.show(&message, lanes);
             for (receiver, _) in deliveries {
                 queue.extend(self.deliver(&receiver, &message.from, &message.frame));
@@ -179,16 +152,12 @@ impl Stage {
             true => Tone::Evil,
             false => Tone::Neutral,
         };
-        let step = self
-            .story
-            .step(&from, tone, &message.title, &message.explain);
+        let step = self.story.step(&from, tone, &message.title, &message.explain);
         step.to = to;
         step.fact("connection", short(&message.from));
         step.inside = message.inside.clone();
-        step.wire = Some(json!(ToRelay::Send {
-            to: message.to.clone(),
-            frame: message.frame.clone()
-        }));
+        step.wire =
+            Some(json!(ToRelay::Send { to: message.to.clone(), frame: message.frame.clone() }));
     }
 
     /// Hand a frame to an app. Returns what the app wants to send in response.
@@ -196,11 +165,7 @@ impl Stage {
         let Some(client) = self.clients.get_mut(to) else {
             return vec![];
         };
-        let mut ctx = Context {
-            proofs: &client.proofs,
-            now: self.now,
-            rng: &mut OsRng,
-        };
+        let mut ctx = Context { proofs: &client.proofs, now: self.now, rng: &mut OsRng };
         let events = match &mut client.app {
             App::Boss(boss) => boss.receive(from, frame, &mut ctx),
             App::Member(member) => member.receive(from, frame, &mut ctx),
@@ -221,9 +186,7 @@ impl Stage {
             Event::Send { to, frame } => Some((to, frame)),
             _ => None,
         });
-        frames
-            .map(|(to, frame)| self::text(sid.clone(), to, frame, text))
-            .collect()
+        frames.map(|(to, frame)| self::text(sid.clone(), to, frame, text)).collect()
     }
 
     /// Write down what happened in an app. Returns what it wants to send.
@@ -324,10 +287,8 @@ impl Stage {
             }
             Event::Text { peer, text } => {
                 let title = format!("{my_name} reads: “{text}”");
-                let explain = format!(
-                    "Decrypted with the key of the session with {}.",
-                    short(&peer)
-                );
+                let explain =
+                    format!("Decrypted with the key of the session with {}.", short(&peer));
                 story.step(lane, Tone::Good, &title, &explain);
             }
             Event::Ignored { peer, why } => {

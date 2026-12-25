@@ -60,12 +60,8 @@ impl Member {
     pub fn new(room: Room, my_sid: Sid, ctx: &mut Context) -> (Member, Frame) {
         let start = starting_point(&room.secret, &room.id, my_sid.as_bytes());
         let share = KeyShare::new(&start, ctx.rng);
-        let member = Member {
-            room,
-            my_sid,
-            share,
-            state: State::WaitingForBoss { since: ctx.now },
-        };
+        let member =
+            Member { room, my_sid, share, state: State::WaitingForBoss { since: ctx.now } };
         let hello = member.hello();
         (member, hello)
     }
@@ -82,9 +78,7 @@ impl Member {
     }
 
     fn hello(&self) -> Frame {
-        Frame::Hello {
-            share: self.share.public.to_vec(),
-        }
+        Frame::Hello { share: self.share.public.to_vec() }
     }
 
     /// The boss, once the handshake is done.
@@ -145,10 +139,7 @@ impl Member {
         sealed: &[u8],
         ctx: &mut Context,
     ) -> Vec<Event> {
-        let ends = Ends {
-            member: &self.my_sid,
-            boss: from,
-        };
+        let ends = Ends { member: &self.my_sid, boss: from };
         let established = establish(&self.room, Role::Member, &self.share, share, ends);
         let Some((session, mut channel)) = established else {
             return ignored(from, "malformed key share");
@@ -156,40 +147,23 @@ impl Member {
         let Ok(Inner::Proof { proof }) = channel.open(sealed) else {
             return ignored(from, "cannot decrypt it: they do not know who our boss is");
         };
-        let keys_agreed = Event::KeysAgreed {
-            peer: from.clone(),
-            session,
-        };
+        let keys_agreed = Event::KeysAgreed { peer: from.clone(), session };
 
-        let expected = Expected {
-            session,
-            role: Role::Boss,
-            character: Some(self.room.boss),
-        };
+        let expected = Expected { session, role: Role::Boss, character: Some(self.room.boss) };
         let report = ctx.proofs.verify(&proof, &expected, ctx.now);
         let accepted = report.accepted().cloned();
-        let checked = Event::ProofChecked {
-            peer: from.clone(),
-            report,
-        };
+        let checked = Event::ProofChecked { peer: from.clone(), report };
         let mut events = vec![keys_agreed, checked];
 
         let Some(character) = accepted else {
             events.extend(ignored(from, "this is not our boss"));
             return events;
         };
-        let mut boss = Peer {
-            sid: from.clone(),
-            character,
-            channel,
-        };
+        let mut boss = Peer { sid: from.clone(), character, channel };
         match ctx.proofs.prove(&session, Role::Member, ctx.rng) {
             Ok(proof) => {
                 events.push(boss.send(&Inner::Proof { proof }));
-                self.state = State::WaitingForReady {
-                    boss,
-                    since: ctx.now,
-                };
+                self.state = State::WaitingForReady { boss, since: ctx.now };
             }
             Err(why) => events.extend(self.close(boss, &format!("cannot prove who we are: {why}"))),
         }
@@ -234,9 +208,7 @@ impl Member {
             return vec![];
         }
         self.state = State::Closed;
-        vec![Event::GaveUp {
-            why: "the boss did not answer in time".into(),
-        }]
+        vec![Event::GaveUp { why: "the boss did not answer in time".into() }]
     }
 
     /// Is this over? If we are still in the fleet: reconnect to try again.
@@ -255,23 +227,14 @@ impl Member {
 impl Peer {
     fn send(&mut self, inner: &Inner) -> Event {
         let sealed = self.channel.seal(inner);
-        Event::Send {
-            to: self.sid.clone(),
-            frame: Frame::Sealed { sealed },
-        }
+        Event::Send { to: self.sid.clone(), frame: Frame::Sealed { sealed } }
     }
 }
 
 fn closed(peer: &Sid, why: &str) -> Event {
-    Event::Closed {
-        peer: peer.clone(),
-        why: why.into(),
-    }
+    Event::Closed { peer: peer.clone(), why: why.into() }
 }
 
 fn ignored(peer: &Sid, why: &str) -> Vec<Event> {
-    vec![Event::Ignored {
-        peer: peer.clone(),
-        why: why.into(),
-    }]
+    vec![Event::Ignored { peer: peer.clone(), why: why.into() }]
 }

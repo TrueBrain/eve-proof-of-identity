@@ -60,9 +60,7 @@ pub fn prove(
     }
     let q = signature.modinv(&key.n)?;
 
-    let r: Vec<BigUint> = (0..rounds(key))
-        .map(|_| random_below(&key.n, rng))
-        .collect();
+    let r: Vec<BigUint> = (0..rounds(key)).map(|_| random_below(&key.n, rng)).collect();
     let w: Vec<BigUint> = r.iter().map(|r| commitment(key, r)).collect();
     let challenges = challenges(key, &w, message);
 
@@ -84,20 +82,14 @@ pub fn verify(key: &RsaKey, signed_text: &[u8], message: &[u8], proof: &[u8]) ->
 
     let g = padded_hash(key, signed_text);
     let mut w = Vec::new();
-    for (challenge, s) in claimed_challenges
-        .chunks(challenge_len(key))
-        .zip(answers.chunks(modulus_len(key)))
+    for (challenge, s) in
+        claimed_challenges.chunks(challenge_len(key)).zip(answers.chunks(modulus_len(key)))
     {
         let s = BigUint::from_bytes_be(s);
         if s == BigUint::ZERO || s >= key.n {
             return false;
         }
-        w.push(recover_commitment(
-            key,
-            &s,
-            &g,
-            &BigUint::from_bytes_be(challenge),
-        ));
+        w.push(recover_commitment(key, &s, &g, &BigUint::from_bytes_be(challenge)));
     }
 
     claimed_challenges == challenges(key, &w, message)
@@ -203,9 +195,6 @@ mod tests {
         let s = number("80C7274CD9F232903A6423D9327156F69743EAEF03E1EFEDFDA8474C97F6570D9EF53C6CE2AE2BA68D01FFF9AA82068214BCD775B95CC297DDC38A63741AB3166B58275E0FB728D26DB18A2C3F14B621CF3863F8648B3149FE896348BE73D37E2F06E6E26C84C044984C09C658300B58EC2383E3B0A1F1390D62B772A69F37B5");
 
         assert_eq!(answer(&key, &r, &q, &challenge), s);
-        assert_eq!(
-            recover_commitment(&key, &s, &g, &challenge),
-            commitment(&key, &r)
-        );
+        assert_eq!(recover_commitment(&key, &s, &g, &challenge), commitment(&key, &r));
     }
 }

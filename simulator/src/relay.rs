@@ -37,14 +37,8 @@ impl Relay {
                 if let Some(to) = to {
                     receivers.retain(|sid| *sid == to);
                 }
-                let deliver = FromRelay::Deliver {
-                    from: from.clone(),
-                    frame,
-                };
-                receivers
-                    .into_iter()
-                    .map(|sid| (sid, deliver.clone()))
-                    .collect()
+                let deliver = FromRelay::Deliver { from: from.clone(), frame };
+                receivers.into_iter().map(|sid| (sid, deliver.clone())).collect()
             }
         }
     }
@@ -53,10 +47,7 @@ impl Relay {
         let others = self.others_in_room(sid);
         self.connections.remove(sid);
         let gone = FromRelay::Gone { sid: sid.clone() };
-        others
-            .into_iter()
-            .map(|other| (other, gone.clone()))
-            .collect()
+        others.into_iter().map(|other| (other, gone.clone())).collect()
     }
 
     fn others_in_room(&self, sid: &Sid) -> Vec<Sid> {
@@ -85,24 +76,14 @@ mod tests {
 
     fn send(relay: &mut Relay, from: &Sid, to: Option<&Sid>) -> Vec<Sid> {
         let frame = Frame::Sealed { sealed: vec![1] };
-        let deliveries = relay.receive(
-            from,
-            ToRelay::Send {
-                to: to.cloned(),
-                frame,
-            },
-        );
+        let deliveries = relay.receive(from, ToRelay::Send { to: to.cloned(), frame });
         deliveries.into_iter().map(|(sid, _)| sid).collect()
     }
 
     #[test]
     fn frames_stay_in_the_room_and_go_to_the_right_connection() {
         let mut relay = Relay::default();
-        let (a, b, c) = (
-            join(&mut relay, "1"),
-            join(&mut relay, "1"),
-            join(&mut relay, "1"),
-        );
+        let (a, b, c) = (join(&mut relay, "1"), join(&mut relay, "1"), join(&mut relay, "1"));
         let elsewhere = join(&mut relay, "2");
 
         assert_eq!(send(&mut relay, &a, Some(&b)), std::slice::from_ref(&b));

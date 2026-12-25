@@ -13,9 +13,7 @@ pub struct Esi {
 impl Esi {
     /// `GET /characters/{id}/fleet`: the fleet's ID and its boss, if this character is in it.
     pub fn fleet_of(&self, character: CharacterId) -> Option<(u64, CharacterId)> {
-        self.members
-            .contains(&character)
-            .then_some((self.fleet_id, self.boss))
+        self.members.contains(&character).then_some((self.fleet_id, self.boss))
     }
 
     /// `GET /fleets/{fleet_id}/members`: only works for the boss.

@@ -38,16 +38,8 @@ pub fn starting_point(secret: &[u8], channel: &[u8], session: &[u8]) -> Ristrett
     // every secret.
     let used = lv(DOMAIN).len() + lv(secret).len() + 1;
     let zeroes = vec![0; SHA512_BLOCK.saturating_sub(used)];
-    let hash = Sha512::digest(
-        [
-            lv(DOMAIN),
-            lv(secret),
-            lv(&zeroes),
-            lv(channel),
-            lv(session),
-        ]
-        .concat(),
-    );
+    let hash =
+        Sha512::digest([lv(DOMAIN), lv(secret), lv(&zeroes), lv(channel), lv(session)].concat());
     RistrettoPoint::from_uniform_bytes(&hash.into())
 }
 
@@ -82,12 +74,7 @@ impl KeyShare {
             Role::Member => (&self.public, theirs),
             Role::Boss => (theirs, &self.public),
         };
-        Some(session_key(
-            session,
-            point.compress().as_bytes(),
-            (member, b""),
-            (boss, b""),
-        ))
+        Some(session_key(session, point.compress().as_bytes(), (member, b""), (boss, b"")))
     }
 }
 
@@ -98,15 +85,7 @@ fn session_key(
     (first, first_extra): (&[u8; 32], &[u8]),
     (second, second_extra): (&[u8; 32], &[u8]),
 ) -> [u8; 64] {
-    let parts = [
-        DOMAIN_KEY,
-        session,
-        point,
-        first,
-        first_extra,
-        second,
-        second_extra,
-    ];
+    let parts = [DOMAIN_KEY, session, point, first, first_extra, second, second_extra];
     Sha512::digest(parts.map(lv).concat()).into()
 }
 

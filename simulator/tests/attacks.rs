@@ -27,10 +27,7 @@ fn known_limit(attack: &Attack) -> bool {
 
 /// The settings with only the guard of this attack switched off, if it can be.
 fn without_guard(attack: &Attack, pake: bool) -> Option<Settings> {
-    let mut settings = Settings {
-        pake,
-        ..Settings::default()
-    };
+    let mut settings = Settings { pake, ..Settings::default() };
     match attack.guard {
         Guard::Check(check) => {
             settings.skip.insert(check);
@@ -46,30 +43,17 @@ fn without_guard(attack: &Attack, pake: bool) -> Option<Settings> {
 fn every_attack_fails_except_for_the_known_limit() {
     for each in ATTACKS {
         let outcome = attack(each, &Settings::default());
-        assert_eq!(
-            outcome.succeeded,
-            known_limit(each),
-            "{}: {}",
-            each.id,
-            outcome.summary
-        );
+        assert_eq!(outcome.succeeded, known_limit(each), "{}: {}", each.id, outcome.summary);
     }
 }
 
 #[test]
 fn without_pake_only_the_boss_is_exposed() {
-    let settings = Settings {
-        pake: false,
-        ..Settings::default()
-    };
+    let settings = Settings { pake: false, ..Settings::default() };
     for each in ATTACKS {
         let outcome = attack(each, &settings);
         let expected = known_limit(each) || needs_only_pake(each);
-        assert_eq!(
-            outcome.succeeded, expected,
-            "{}: {}",
-            each.id, outcome.summary
-        );
+        assert_eq!(outcome.succeeded, expected, "{}: {}", each.id, outcome.summary);
     }
 }
 
@@ -104,13 +88,7 @@ fn switching_off_all_other_guards_does_not_help() {
             settings.skip.remove(&own_guard);
         }
         let outcome = attack(each, &settings);
-        assert_eq!(
-            outcome.succeeded,
-            known_limit(each),
-            "{}: {}",
-            each.id,
-            outcome.summary
-        );
+        assert_eq!(outcome.succeeded, known_limit(each), "{}: {}", each.id, outcome.summary);
     }
 }
 
@@ -142,13 +120,7 @@ fn it_is_the_same_with_two_characters_that_logged_in() {
 
     for each in ATTACKS {
         let outcome = run(each.id, &cast, &Settings::default(), NOW).unwrap();
-        assert_eq!(
-            outcome.succeeded,
-            known_limit(each),
-            "{}: {}",
-            each.id,
-            outcome.summary
-        );
+        assert_eq!(outcome.succeeded, known_limit(each), "{}: {}", each.id, outcome.summary);
         if let Some(settings) = without_guard(each, true) {
             let outcome = run(each.id, &cast, &settings, NOW).unwrap();
             assert!(outcome.succeeded, "{}: {}", each.id, outcome.summary);

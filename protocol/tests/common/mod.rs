@@ -56,10 +56,7 @@ pub fn sign(header: Value, claims: &Value) -> String {
 }
 
 pub fn token(claims: &Value) -> String {
-    sign(
-        json!({"alg": "RS256", "kid": "JWT-Signature-Key", "typ": "JWT"}),
-        claims,
-    )
+    sign(json!({"alg": "RS256", "kid": "JWT-Signature-Key", "typ": "JWT"}), claims)
 }
 
 /// "Random" bytes that are the same on every run, and easy to reproduce in another language:
@@ -72,10 +69,7 @@ pub struct TestRandom {
 
 impl TestRandom {
     pub fn starting_at(counter: u64) -> TestRandom {
-        TestRandom {
-            counter,
-            left: vec![],
-        }
+        TestRandom { counter, left: vec![] }
     }
 }
 

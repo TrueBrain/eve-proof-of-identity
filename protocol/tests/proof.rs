@@ -12,25 +12,15 @@ use serde_json::{json, Value};
 const SESSION: SessionId = SessionId([7; 32]);
 const BOB: u64 = 90_000_002;
 
-const EXPECTED: Expected = Expected {
-    session: SESSION,
-    role: Role::Member,
-    character: Some(BOB),
-};
+const EXPECTED: Expected = Expected { session: SESSION, role: Role::Member, character: Some(BOB) };
 
 fn proofs(token: String) -> GqProofs {
-    GqProofs {
-        token,
-        ccp_keys: vec![jwk()],
-        client_id: CLIENT_ID.into(),
-    }
+    GqProofs { token, ccp_keys: vec![jwk()], client_id: CLIENT_ID.into() }
 }
 
 fn prove(claims: &Value) -> String {
     let proofs = proofs(token(claims));
-    proofs
-        .prove(&SESSION, Role::Member, &mut TestRandom::default())
-        .unwrap()
+    proofs.prove(&SESSION, Role::Member, &mut TestRandom::default()).unwrap()
 }
 
 fn verify(proof: &str) -> Report {
@@ -75,20 +65,14 @@ fn the_signature_is_not_in_the_proof() {
 
 #[test]
 fn made_for_another_session() {
-    let expected = Expected {
-        session: SessionId([8; 32]),
-        ..EXPECTED
-    };
+    let expected = Expected { session: SessionId([8; 32]), ..EXPECTED };
     let report = proofs(String::new()).verify(&prove(&claims(BOB, "Bob")), &expected, NOW);
     assert_eq!(failed(&report), [Check::Session]);
 }
 
 #[test]
 fn made_for_another_role() {
-    let expected = Expected {
-        role: Role::Boss,
-        ..EXPECTED
-    };
+    let expected = Expected { role: Role::Boss, ..EXPECTED };
     let report = proofs(String::new()).verify(&prove(&claims(BOB, "Bob")), &expected, NOW);
     assert_eq!(failed(&report), [Check::Role]);
 }
@@ -113,10 +97,7 @@ fn issued_to_another_app() {
 #[test]
 fn expired() {
     assert_eq!(failed(&verify(&prove(&with("exp", json!(NOW - 59))))), []);
-    assert_eq!(
-        failed(&verify(&prove(&with("exp", json!(NOW - 60))))),
-        [Check::Expiry]
-    );
+    assert_eq!(failed(&verify(&prove(&with("exp", json!(NOW - 60))))), [Check::Expiry]);
 }
 
 #[test]
@@ -128,10 +109,7 @@ fn another_character() {
 #[test]
 fn edited_after_proving() {
     let proof = prove(&claims(BOB, "Bob"));
-    let edits = [
-        edit(&proof, 0, "extra", json!(1)),
-        edit(&proof, 1, "name", json!("Alice")),
-    ];
+    let edits = [edit(&proof, 0, "extra", json!(1)), edit(&proof, 1, "name", json!("Alice"))];
     for edited in edits {
         let report = verify(&edited);
         assert_eq!(failed(&report), [Check::Signature]);

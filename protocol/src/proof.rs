@@ -114,11 +114,7 @@ impl Report {
         let detail = why.to_string();
         Report {
             claimed: None,
-            checks: vec![CheckResult {
-                check: Check::Format,
-                passed: false,
-                detail,
-            }],
+            checks: vec![CheckResult { check: Check::Format, passed: false, detail }],
         }
     }
 }
@@ -176,13 +172,9 @@ impl ProofSystem for GqProofs {
         role: Role,
         rng: &mut dyn CryptoRngCore,
     ) -> Result<String, String> {
-        let (signed_text, signature) = self
-            .token
-            .rsplit_once('.')
-            .ok_or("our token is not a JWT")?;
-        let (header, payload) = signed_text
-            .split_once('.')
-            .ok_or("our token is not a JWT")?;
+        let (signed_text, signature) =
+            self.token.rsplit_once('.').ok_or("our token is not a JWT")?;
+        let (header, payload) = signed_text.split_once('.').ok_or("our token is not a JWT")?;
         let signature = unb64(signature).ok_or("our token has a malformed signature")?;
         let key = self.key_for(header)?;
 
@@ -196,14 +188,8 @@ impl ProofSystem for GqProofs {
         let proof_header = serde_json::to_string(&proof_header).map_err(|e| e.to_string())?;
         let message = format!("{}.{payload}", b64(proof_header));
 
-        let proof = gq::prove(
-            key,
-            signed_text.as_bytes(),
-            &signature,
-            message.as_bytes(),
-            rng,
-        )
-        .ok_or("our token is not signed by CCP")?;
+        let proof = gq::prove(key, signed_text.as_bytes(), &signature, message.as_bytes(), rng)
+            .ok_or("our token is not signed by CCP")?;
         Ok(format!("{message}.{}", b64(proof)))
     }
 
@@ -250,11 +236,7 @@ impl ProofSystem for GqProofs {
             && audience.iter().any(|a| a == "EVE Online");
 
         let mut checks = vec![
-            line(
-                Check::Format,
-                true,
-                "a GQ256 proof over an RS256 token".into(),
-            ),
+            line(Check::Format, true, "a GQ256 proof over an RS256 token".into()),
             line(
                 Check::Signature,
                 gq_holds,
@@ -273,10 +255,7 @@ impl ProofSystem for GqProofs {
             line(
                 Check::Role,
                 header.eve_gq_role == expected.role,
-                format!(
-                    "made as {:?}, expected {:?}",
-                    header.eve_gq_role, expected.role
-                ),
+                format!("made as {:?}, expected {:?}", header.eve_gq_role, expected.role),
             ),
             line(
                 Check::Issuer,
@@ -305,10 +284,7 @@ impl ProofSystem for GqProofs {
             ));
         }
 
-        let claimed = Some(Character {
-            id: character_id,
-            name: claims.name,
-        });
+        let claimed = Some(Character { id: character_id, name: claims.name });
         Report { claimed, checks }
     }
 }
@@ -319,10 +295,7 @@ impl GqProofs {
         let header: TokenHeader =
             decode_json(token_header).ok_or("the token's header is malformed")?;
         if header.alg != "RS256" {
-            return Err(format!(
-                "the token is signed with {}, GQ needs RS256",
-                header.alg
-            ));
+            return Err(format!("the token is signed with {}, GQ needs RS256", header.alg));
         }
         let key = self.ccp_keys.iter().find(|key| key.kid == header.kid);
         key.ok_or(format!("CCP has no key named {}", header.kid))
@@ -330,11 +303,7 @@ impl GqProofs {
 }
 
 fn line(check: Check, passed: bool, detail: String) -> CheckResult {
-    CheckResult {
-        check,
-        passed,
-        detail,
-    }
+    CheckResult { check, passed, detail }
 }
 
 fn decode_json<T: for<'a> Deserialize<'a>>(b64: &str) -> Option<T> {
@@ -343,8 +312,6 @@ fn decode_json<T: for<'a> Deserialize<'a>>(b64: &str) -> Option<T> {
 
 /// CCP's documentation shows both `CHARACTER:EVE:<id>` and `EVE:CHARACTER:<id>`.
 fn character_id(sub: &str) -> Option<CharacterId> {
-    let id = sub
-        .strip_prefix("CHARACTER:EVE:")
-        .or_else(|| sub.strip_prefix("EVE:CHARACTER:"))?;
+    let id = sub.strip_prefix("CHARACTER:EVE:").or_else(|| sub.strip_prefix("EVE:CHARACTER:"))?;
     id.parse().ok()
 }

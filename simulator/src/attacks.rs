@@ -194,10 +194,7 @@ pub const ATTACKS: &[Attack] = &[
 ];
 
 pub fn run(id: &str, cast: &Cast, settings: &Settings, now: u64) -> Result<Outcome, String> {
-    let attack = ATTACKS
-        .iter()
-        .find(|attack| attack.id == id)
-        .ok_or("no such attack")?;
+    let attack = ATTACKS.iter().find(|attack| attack.id == id).ok_or("no such attack")?;
     let mut scene = Scene::new(cast, settings.clone(), now)?;
     let attempt = (attack.run)(&mut scene);
 
@@ -233,30 +230,22 @@ fn relay_in_the_middle(scene: &mut Scene) -> Attempt {
     let proof = to_member.member_proof.clone();
     scene.prove_to_boss(&boss_sid, &mut to_boss, proof)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
-    let frame = Frame::Sealed {
-        sealed: to_boss.channel.seal(&Inner::Text { text: text.clone() }),
-    };
+    let frame = Frame::Sealed { sealed: to_boss.channel.seal(&Inner::Text { text: text.clone() }) };
     let forward = stage::text(to_boss.sid.clone(), boss_sid.clone(), frame, &text);
     scene.send(&forward, &boss_sid);
-    Ok(format!(
-        "The relay sits in the middle and reads everything, such as “{text}”."
-    ))
+    Ok(format!("The relay sits in the middle and reads everything, such as “{text}”."))
 }
 
 fn replay_old_proof(scene: &mut Scene) -> Attempt {
     scene.evil_relay();
     let boss_sid = scene.start_boss(|_| {});
-    let recorded = scene
-        .hello_to_boss(&boss_sid, &scene.right_room())?
-        .boss_proof;
+    let recorded = scene.hello_to_boss(&boss_sid, &scene.right_room())?.boss_proof;
 
     let (member_sid, hello) = scene.start_member();
     scene.intercept(&hello);
     let mut to_member = scene.answer_member(&member_sid, &hello, |_| recorded)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
-    Ok(format!(
-        "The member thinks the relay is the boss, and tells it “{text}”."
-    ))
+    Ok(format!("The member thinks the relay is the boss, and tells it “{text}”."))
 }
 
 fn send_proof_back(scene: &mut Scene) -> Attempt {
@@ -271,18 +260,14 @@ fn send_proof_back(scene: &mut Scene) -> Attempt {
 fn edit_session(scene: &mut Scene) -> Attempt {
     scene.evil_relay();
     let boss_sid = scene.start_boss(|_| {});
-    let recorded = scene
-        .hello_to_boss(&boss_sid, &scene.right_room())?
-        .boss_proof;
+    let recorded = scene.hello_to_boss(&boss_sid, &scene.right_room())?.boss_proof;
 
     let (member_sid, hello) = scene.start_member();
     scene.intercept(&hello);
     let edit = |session: &SessionId| edit(&recorded, 0, json!({ "eve_gq_th": b64(session.0) }));
     let mut to_member = scene.answer_member(&member_sid, &hello, edit)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
-    Ok(format!(
-        "The member thinks the relay is the boss, and tells it “{text}”."
-    ))
+    Ok(format!("The member thinks the relay is the boss, and tells it “{text}”."))
 }
 
 fn change_character(scene: &mut Scene) -> Attempt {
@@ -294,11 +279,7 @@ fn change_character(scene: &mut Scene) -> Attempt {
         true => scene.boss.clone(),
         false => scene.member.clone(),
     };
-    let proof = scene.prove_with(
-        &scene.proofs(scene.other.id),
-        &to_boss.session,
-        Role::Member,
-    )?;
+    let proof = scene.prove_with(&scene.proofs(scene.other.id), &to_boss.session, Role::Member)?;
     let sub = format!("CHARACTER:EVE:{}", target.id);
     let proof = edit(&proof, 1, json!({ "sub": sub, "name": target.name }));
     scene.prove_to_boss(&boss_sid, &mut to_boss, proof)?;
@@ -333,9 +314,7 @@ fn not_in_fleet(scene: &mut Scene) -> Attempt {
     scene.lanes(&lane_of(stranger.id), &stranger.name);
     let boss_sid = scene.start_boss(|_| {});
     let proofs = WeakenedProofs::new(scene.proofs(stranger.id), &scene.settings);
-    let (_, hello) = scene
-        .stage
-        .start_member(&stranger, scene.right_room(), proofs);
+    let (_, hello) = scene.stage.start_member(&stranger, scene.right_room(), proofs);
     scene.stage.run([hello]);
 
     let now = scene.stage.now + PENDING_TIMEOUT;
@@ -350,10 +329,7 @@ fn not_in_fleet(scene: &mut Scene) -> Attempt {
         return Err("The proof was fine, but ESI never listed this character in the fleet.".into());
     }
     scene.stage.run(messages);
-    Ok(format!(
-        "{} is not in the fleet, but reads “{SECRET_ORDER}”.",
-        stranger.name
-    ))
+    Ok(format!("{} is not in the fleet, but reads “{SECRET_ORDER}”.", stranger.name))
 }
 
 fn pretend_to_be_boss(scene: &mut Scene) -> Attempt {
@@ -367,9 +343,7 @@ fn pretend_to_be_boss(scene: &mut Scene) -> Attempt {
     };
     let mut to_member = scene.answer_member(&member_sid, &hello, prove)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
-    Ok(format!(
-        "The member thinks the attacker is the boss, and tells them “{text}”."
-    ))
+    Ok(format!("The member thinks the attacker is the boss, and tells them “{text}”."))
 }
 
 fn repeat_message(scene: &mut Scene) -> Attempt {
@@ -384,11 +358,7 @@ fn reorder_messages(scene: &mut Scene) -> Attempt {
     let (boss_sid, member_sid) = scene.honest_handshake();
     let _first = scene.stage.say(&member_sid, "Do not warp");
     let second = scene.stage.say(&member_sid, "Never mind, warp");
-    scene.tampered(
-        &second[0],
-        &boss_sid,
-        "The second message, before the first",
-    )
+    scene.tampered(&second[0], &boss_sid, "The second message, before the first")
 }
 
 fn change_message(scene: &mut Scene) -> Attempt {
@@ -422,10 +392,7 @@ fn fish_for_boss(scene: &mut Scene) -> Attempt {
     let boss_sid = scene.start_boss(|_| {});
     let wrong_guess = scene.settings.room(scene.fleet_id, scene.boss.id + 1);
     scene.hello_to_boss(&boss_sid, &wrong_guess)?;
-    Ok(format!(
-        "The relay had no idea, and now knows that the boss is {}.",
-        scene.boss.name
-    ))
+    Ok(format!("The relay had no idea, and now knows that the boss is {}.", scene.boss.name))
 }
 
 fn guess_the_boss(scene: &mut Scene) -> Attempt {
@@ -482,11 +449,7 @@ impl Scene<'_> {
             settings,
             stage: Stage::new(now),
             fleet_id: 1_000_000_000_000 + now,
-            fleet: cast
-                .characters
-                .iter()
-                .map(|character| character.id)
-                .collect(),
+            fleet: cast.characters.iter().map(|character| character.id).collect(),
             boss: boss.clone(),
             member: member.clone(),
             other: other.clone(),
@@ -529,9 +492,7 @@ impl Scene<'_> {
     }
 
     fn proofs(&self, id: CharacterId) -> GqProofs {
-        self.cast
-            .proofs(id, self.stage.now)
-            .expect("a character that takes part")
+        self.cast.proofs(id, self.stage.now).expect("a character that takes part")
     }
 
     fn start_boss(&mut self, change: impl FnOnce(&mut GqProofs)) -> Sid {
@@ -540,21 +501,14 @@ impl Scene<'_> {
         let proofs = WeakenedProofs::new(proofs, &self.settings);
         let members = match self.settings.check_fleet {
             true => self.fleet.clone(),
-            false => self
-                .cast
-                .characters
-                .iter()
-                .map(|character| character.id)
-                .collect(),
+            false => self.cast.characters.iter().map(|character| character.id).collect(),
         };
-        self.stage
-            .start_boss(&self.boss, self.right_room(), members, proofs)
+        self.stage.start_boss(&self.boss, self.right_room(), members, proofs)
     }
 
     fn start_member(&mut self) -> (Sid, Message) {
         let proofs = WeakenedProofs::new(self.proofs(self.member.id), &self.settings);
-        self.stage
-            .start_member(&self.member, self.right_room(), proofs)
+        self.stage.start_member(&self.member, self.right_room(), proofs)
     }
 
     fn honest_handshake(&mut self) -> (Sid, Sid) {
@@ -588,30 +542,18 @@ impl Scene<'_> {
         let sid = self.stage.connect(&self.attacker_lane(), room);
         let start = starting_point(&room.secret, &room.id, sid.as_bytes());
         let share = KeyShare::new(&start, &mut OsRng);
-        let mut hello = stage::hello(
-            sid.clone(),
-            Frame::Hello {
-                share: share.public.to_vec(),
-            },
-        );
+        let mut hello = stage::hello(sid.clone(), Frame::Hello { share: share.public.to_vec() });
         hello.title = "The attacker says hello".into();
         hello.explain = "To the boss, this looks like any other member.".into();
 
         let replies = self.send(&hello, boss_sid);
         let reply = replies.first().ok_or("The boss did not answer.")?;
         self.intercept(reply);
-        let Frame::Reply {
-            share: theirs,
-            sealed,
-        } = &reply.frame
-        else {
+        let Frame::Reply { share: theirs, sealed } = &reply.frame else {
             return Err("The boss did not answer.".into());
         };
 
-        let ends = Ends {
-            member: &sid,
-            boss: boss_sid,
-        };
+        let ends = Ends { member: &sid, boss: boss_sid };
         let established = establish(room, Role::Member, &share, theirs, ends);
         let (session, mut channel) = established.ok_or("The boss sent a malformed key share.")?;
         let Ok(Inner::Proof { proof }) = channel.open(sealed) else {
@@ -629,12 +571,7 @@ impl Scene<'_> {
              with the name and the character ID. It does not show CCP's signature.",
         );
         step.inside = Some(stage::open_proof(&proof));
-        Ok(WithBoss {
-            sid,
-            session,
-            channel,
-            boss_proof: proof,
-        })
+        Ok(WithBoss { sid, session, channel, boss_proof: proof })
     }
 
     fn prove_with(
@@ -653,15 +590,9 @@ impl Scene<'_> {
         us: &mut WithBoss,
         proof: String,
     ) -> Result<(), String> {
-        let sealed = us.channel.seal(&Inner::Proof {
-            proof: proof.clone(),
-        });
-        let mut message = stage::proof(
-            us.sid.clone(),
-            boss_sid.clone(),
-            Frame::Sealed { sealed },
-            &proof,
-        );
+        let sealed = us.channel.seal(&Inner::Proof { proof: proof.clone() });
+        let mut message =
+            stage::proof(us.sid.clone(), boss_sid.clone(), Frame::Sealed { sealed }, &proof);
         message.title = "The attacker sends a proof".into();
         message.explain = "Will the boss accept it?".into();
 
@@ -706,21 +637,13 @@ impl Scene<'_> {
         let Frame::Hello { share: theirs } = &hello.frame else {
             unreachable!("this is a hello");
         };
-        let ends = Ends {
-            member: member_sid,
-            boss: &sid,
-        };
+        let ends = Ends { member: member_sid, boss: &sid };
         let established = establish(&room, Role::Boss, &share, theirs, ends);
         let (session, mut channel) = established.ok_or("The member sent a malformed key share.")?;
 
         let proof = make_proof(&session);
-        let sealed = channel.seal(&Inner::Proof {
-            proof: proof.clone(),
-        });
-        let frame = Frame::Reply {
-            share: share.public.to_vec(),
-            sealed,
-        };
+        let sealed = channel.seal(&Inner::Proof { proof: proof.clone() });
+        let frame = Frame::Reply { share: share.public.to_vec(), sealed };
         let mut reply = stage::reply(sid.clone(), member_sid.clone(), frame, &proof);
         reply.title = "The attacker answers as the boss".into();
         reply.explain =
@@ -732,24 +655,16 @@ impl Scene<'_> {
         let Some(Inner::Proof { proof }) = open(&mut channel, message) else {
             return Err("The member did not send a proof.".into());
         };
-        Ok(WithMember {
-            sid,
-            channel,
-            member_proof: proof,
-        })
+        Ok(WithMember { sid, channel, member_proof: proof })
     }
 
     /// Now that the member thinks we are the boss: read what they say.
     fn listen_to_member(&mut self, member_sid: &Sid, us: &mut WithMember) -> Attempt {
-        let frame = Frame::Sealed {
-            sealed: us.channel.seal(&Inner::Ready),
-        };
+        let frame = Frame::Sealed { sealed: us.channel.seal(&Inner::Ready) };
         let ready = stage::ready(us.sid.clone(), member_sid.clone(), frame);
         self.send(&ready, member_sid);
         let messages = self.stage.say(member_sid, "My cloak is broken");
-        let message = messages
-            .first()
-            .ok_or("The member does not say anything.")?;
+        let message = messages.first().ok_or("The member does not say anything.")?;
         self.intercept(message);
         match open(&mut us.channel, message) {
             Some(Inner::Text { text }) => Ok(text),
@@ -766,17 +681,14 @@ impl Scene<'_> {
         self.stage.show(&message, vec![lane_of(self.boss.id)]);
         let steps = self.stage.story.steps.len();
         let answer = self.stage.deliver(boss_sid, &message.from, &message.frame);
-        let boss_read_it = self.stage.story.steps[steps..]
-            .iter()
-            .any(|step| step.tone == Tone::Good);
+        let boss_read_it =
+            self.stage.story.steps[steps..].iter().any(|step| step.tone == Tone::Good);
         self.stage.run(answer);
         match boss_read_it {
             true => Ok("The boss reads it as if nothing happened.".into()),
-            false => Err(
-                "The boss cannot decrypt it, and closes the session. So a relay can \
+            false => Err("The boss cannot decrypt it, and closes the session. So a relay can \
                           always break a connection, but never change what is said."
-                    .into(),
-            ),
+                .into()),
         }
     }
 

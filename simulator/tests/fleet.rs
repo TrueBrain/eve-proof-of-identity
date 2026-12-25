@@ -13,9 +13,7 @@ const CAROL: u64 = 9_000_000_003;
 fn fleet() -> Simulation {
     let mut simulation = Simulation::new(Cast::simulated(), Settings::default(), NOW);
     simulation.start_relay().unwrap();
-    simulation
-        .create_fleet(ALICE, BTreeSet::from([ALICE, BOBBY]))
-        .unwrap();
+    simulation.create_fleet(ALICE, BTreeSet::from([ALICE, BOBBY])).unwrap();
     simulation
 }
 
@@ -26,12 +24,7 @@ fn can_talk(simulation: &Simulation, id: u64) -> bool {
 }
 
 fn happened(simulation: &Simulation, title: &str) -> bool {
-    simulation
-        .stage
-        .story
-        .steps
-        .iter()
-        .any(|step| step.title == title)
+    simulation.stage.story.steps.iter().any(|step| step.title == title)
 }
 
 #[test]
@@ -56,14 +49,7 @@ fn the_search_for_leaks_finds_leaks() {
     let step = fleet.stage.story.steps.last_mut().unwrap();
     step.wire = Some(serde_json::json!({ "sealed": b64(inner) }));
     let leaks = fleet.stage.story.leaks(&fleet.cast);
-    assert_eq!(
-        leaks,
-        [
-            "the name of Bobby",
-            "the character ID of Bobby",
-            "a token signature"
-        ]
-    );
+    assert_eq!(leaks, ["the name of Bobby", "the character ID of Bobby", "a token signature"]);
 }
 
 #[test]

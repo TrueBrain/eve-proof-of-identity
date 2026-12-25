@@ -18,27 +18,12 @@ fn we_accept_a_proof_made_by_openpubkey() {
     let signed_text = format!("{}.{payload}", header["kid"].as_str().unwrap());
     let proof = unb64(proof).unwrap();
 
-    assert!(gq::verify(
-        &key,
-        signed_text.as_bytes(),
-        message.as_bytes(),
-        &proof
-    ));
+    assert!(gq::verify(&key, signed_text.as_bytes(), message.as_bytes(), &proof));
 
     // And it is a proof for this message and this text only.
-    assert!(!gq::verify(
-        &key,
-        signed_text.as_bytes(),
-        b"other message",
-        &proof
-    ));
+    assert!(!gq::verify(&key, signed_text.as_bytes(), b"other message", &proof));
     assert!(!gq::verify(&key, b"other text", message.as_bytes(), &proof));
     let mut damaged = proof.clone();
     damaged[40] ^= 1;
-    assert!(!gq::verify(
-        &key,
-        signed_text.as_bytes(),
-        message.as_bytes(),
-        &damaged
-    ));
+    assert!(!gq::verify(&key, signed_text.as_bytes(), message.as_bytes(), &damaged));
 }

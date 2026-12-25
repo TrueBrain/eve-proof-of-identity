@@ -55,13 +55,7 @@ enum State {
 
 impl Boss {
     pub fn new(room: Room, my_sid: Sid, members: BTreeSet<CharacterId>) -> Boss {
-        Boss {
-            room,
-            my_sid,
-            members,
-            sessions: BTreeMap::new(),
-            failed_handshakes: 0,
-        }
+        Boss { room, my_sid, members, sessions: BTreeMap::new(), failed_handshakes: 0 }
     }
 
     pub fn receive(&mut self, from: &Sid, frame: &Frame, ctx: &mut Context) -> Vec<Event> {
@@ -80,41 +74,25 @@ impl Boss {
         }
         let start = starting_point(&self.room.secret, &self.room.id, from.as_bytes());
         let mine = KeyShare::new(&start, ctx.rng);
-        let ends = Ends {
-            member: from,
-            boss: &self.my_sid,
-        };
+        let ends = Ends { member: from, boss: &self.my_sid };
         let Some((id, mut channel)) = establish(&self.room, Role::Boss, &mine, share, ends) else {
-            return vec![Event::Ignored {
-                peer: from.clone(),
-                why: "malformed key share".into(),
-            }];
+            return vec![Event::Ignored { peer: from.clone(), why: "malformed key share".into() }];
         };
         let proof = match ctx.proofs.prove(&id, Role::Boss, ctx.rng) {
             Ok(proof) => proof,
             Err(why) => {
                 let why = format!("cannot prove who we are: {why}");
-                return vec![Event::Ignored {
-                    peer: from.clone(),
-                    why,
-                }];
+                return vec![Event::Ignored { peer: from.clone(), why }];
             }
         };
         let sealed = channel.seal(&Inner::Proof { proof });
         let state = State::WaitingForProof { since: ctx.now };
-        self.sessions
-            .insert(from.clone(), Session { id, channel, state });
+        self.sessions.insert(from.clone(), Session { id, channel, state });
         vec![
-            Event::KeysAgreed {
-                peer: from.clone(),
-                session: id,
-            },
+            Event::KeysAgreed { peer: from.clone(), session: id },
             Event::Send {
                 to: from.clone(),
-                frame: Frame::Reply {
-                    share: mine.public.to_vec(),
-                    sealed,
-                },
+                frame: Frame::Reply { share: mine.public.to_vec(), sealed },
             },
         ]
     }
@@ -129,17 +107,11 @@ impl Boss {
         };
         match (&session.state, inner) {
             (State::WaitingForProof { .. }, Ok(Inner::Proof { proof })) => {
-                let expected = Expected {
-                    session: session.id,
-                    role: Role::Member,
-                    character: None,
-                };
+                let expected =
+                    Expected { session: session.id, role: Role::Member, character: None };
                 let report = ctx.proofs.verify(&proof, &expected, ctx.now);
                 let accepted = report.accepted().cloned();
-                let mut events = vec![Event::ProofChecked {
-                    peer: from.clone(),
-                    report,
-                }];
+                let mut events = vec![Event::ProofChecked { peer: from.clone(), report }];
                 events.extend(match accepted {
                     Some(character) => self.on_proven(from, character, ctx.now),
                     None => self.fail(from, "the proof was not accepted"),
@@ -157,10 +129,7 @@ impl Boss {
                 vec![closed(from, &format!("they said goodbye: {why}"))]
             }
             (State::Open { .. }, Ok(Inner::Text { text })) => {
-                vec![Event::Text {
-                    peer: from.clone(),
-                    text,
-                }]
+                vec![Event::Text { peer: from.clone(), text }]
             }
             _ => close(from, session, "a message was repeated, skipped or changed"),
         }
@@ -172,14 +141,8 @@ impl Boss {
         if self.members.contains(&character.id) {
             return open(sid, session, character);
         }
-        session.state = State::Pending {
-            character: character.clone(),
-            since: now,
-        };
-        vec![Event::Pending {
-            peer: sid.clone(),
-            character,
-        }]
+        session.state = State::Pending { character: character.clone(), since: now };
+        vec![Event::Pending { peer: sid.clone(), character }]
     }
 
     fn fail(&mut self, sid: &Sid, why: &str) -> Vec<Event> {
@@ -249,27 +212,17 @@ impl Boss {
 
     /// Who we have a finished handshake with.
     pub fn connected(&self) -> impl Iterator<Item = &Character> {
-        self.sessions
-            .values()
-            .filter_map(|session| match &session.state {
-                State::Open { character } => Some(character),
-                _ => None,
-            })
+        self.sessions.values().filter_map(|session| match &session.state {
+            State::Open { character } => Some(character),
+            _ => None,
+        })
     }
 }
 
 fn open(sid: &Sid, session: &mut Session, character: Character) -> Vec<Event> {
-    session.state = State::Open {
-        character: character.clone(),
-    };
+    session.state = State::Open { character: character.clone() };
     let ready = send(sid, session, &Inner::Ready);
-    vec![
-        Event::Open {
-            peer: sid.clone(),
-            character,
-        },
-        ready,
-    ]
+    vec![Event::Open { peer: sid.clone(), character }, ready]
 }
 
 /// End a session, and tell the member, so that they can reconnect.
@@ -280,16 +233,10 @@ fn close(sid: &Sid, session: &mut Session, why: &str) -> Vec<Event> {
 }
 
 fn closed(sid: &Sid, why: &str) -> Event {
-    Event::Closed {
-        peer: sid.clone(),
-        why: why.into(),
-    }
+    Event::Closed { peer: sid.clone(), why: why.into() }
 }
 
 fn send(sid: &Sid, session: &mut Session, inner: &Inner) -> Event {
     let sealed = session.channel.seal(inner);
-    Event::Send {
-        to: sid.clone(),
-        frame: Frame::Sealed { sealed },
-    }
+    Event::Send { to: sid.clone(), frame: Frame::Sealed { sealed } }
 }

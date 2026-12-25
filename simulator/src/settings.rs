@@ -23,11 +23,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings {
-            pake: true,
-            check_fleet: true,
-            skip: BTreeSet::new(),
-        }
+        Settings { pake: true, check_fleet: true, skip: BTreeSet::new() }
     }
 }
 

@@ -56,10 +56,7 @@ impl Simulator {
 
     /// Real tokens have to be replaced every 20 minutes.
     pub fn replace_token(&mut self, token: String) -> Result<(), JsError> {
-        self.simulation
-            .cast
-            .replace_token(token, now())
-            .map_err(error)
+        self.simulation.cast.replace_token(token, now()).map_err(error)
     }
 
     /// Run an attack, on a stage of its own. It does not touch the fleet you are playing with.

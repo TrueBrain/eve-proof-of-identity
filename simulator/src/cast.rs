@@ -29,10 +29,7 @@ impl Cast {
         // These IDs are too high to be real characters.
         let names = ["Alice", "Bobby", "Carol", "Mallory"];
         let characters = names.iter().zip(9_000_000_001..);
-        let characters = characters.map(|(name, id)| Character {
-            id,
-            name: name.to_string(),
-        });
+        let characters = characters.map(|(name, id)| Character { id, name: name.to_string() });
         let sso = FakeSso::new(FAKE_CCP);
         Cast {
             characters: characters.collect(),
@@ -78,9 +75,7 @@ impl Cast {
 
     pub fn character(&self, id: CharacterId) -> Result<&Character, String> {
         let mut characters = self.characters.iter();
-        characters
-            .find(|character| character.id == id)
-            .ok_or(format!("no character {id}"))
+        characters.find(|character| character.id == id).ok_or(format!("no character {id}"))
     }
 
     /// The app of this character, ready to make and check proofs.
@@ -95,11 +90,7 @@ impl Cast {
         };
         self.used_tokens.borrow_mut().insert(token.clone());
         let (ccp_keys, client_id) = (self.trusted_keys.clone(), self.client_id.clone());
-        Ok(GqProofs {
-            token,
-            ccp_keys,
-            client_id,
-        })
+        Ok(GqProofs { token, ccp_keys, client_id })
     }
 }
 
@@ -111,22 +102,10 @@ fn read_token(
     now: u64,
 ) -> Result<Character, String> {
     let (token, ccp_keys, client_id) = (token.into(), keys.to_vec(), client_id.into());
-    let proofs = GqProofs {
-        token,
-        ccp_keys,
-        client_id,
-    };
+    let proofs = GqProofs { token, ccp_keys, client_id };
     let (session, role) = (SessionId([0; 32]), Role::Member);
     let proof = proofs.prove(&session, role, &mut OsRng)?;
-    let report = proofs.verify(
-        &proof,
-        &Expected {
-            session,
-            role,
-            character: None,
-        },
-        now,
-    );
+    let report = proofs.verify(&proof, &Expected { session, role, character: None }, now);
     if let Some(character) = report.accepted() {
         return Ok(character.clone());
     }

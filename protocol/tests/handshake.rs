@@ -25,23 +25,12 @@ struct Person {
 impl Person {
     fn new(id: u64, name: &str) -> Person {
         let token = token(&claims(id, name));
-        let proofs = GqProofs {
-            token,
-            ccp_keys: vec![jwk()],
-            client_id: CLIENT_ID.into(),
-        };
-        Person {
-            proofs,
-            rng: TestRandom::default(),
-        }
+        let proofs = GqProofs { token, ccp_keys: vec![jwk()], client_id: CLIENT_ID.into() };
+        Person { proofs, rng: TestRandom::default() }
     }
 
     fn at(&mut self, now: u64) -> Context<'_> {
-        Context {
-            proofs: &self.proofs,
-            now,
-            rng: &mut self.rng,
-        }
+        Context { proofs: &self.proofs, now, rng: &mut self.rng }
     }
 }
 
@@ -64,15 +53,7 @@ fn start(members: &[u64], bobs_boss: u64) -> (Both, Frame) {
     let members = members.iter().copied().collect();
     let boss = Boss::new(Room::new(FLEET, ALICE), boss_sid, members);
     let (member, hello) = Member::new(Room::new(FLEET, bobs_boss), member_sid, &mut bob.at(NOW));
-    (
-        Both {
-            alice: Person::new(ALICE, "Alice"),
-            bob,
-            boss,
-            member,
-        },
-        hello,
-    )
+    (Both { alice: Person::new(ALICE, "Alice"), bob, boss, member }, hello)
 }
 
 impl Both {
@@ -117,10 +98,7 @@ fn texts_go_both_ways_after_a_handshake() {
     let events = both.handshake(&hello);
     let opened = both.member_gets(&sent(&events));
     assert!(matches!(&opened[..], [Event::Open { character, .. }] if character.id == ALICE));
-    assert_eq!(
-        both.boss.connected().map(|c| c.id).collect::<Vec<_>>(),
-        [BOB]
-    );
+    assert_eq!(both.boss.connected().map(|c| c.id).collect::<Vec<_>>(), [BOB]);
 
     let order = sent(&both.boss.say("Align to the gate"));
     let received = both.member_gets(&order);
@@ -139,17 +117,11 @@ fn texts_go_both_ways_after_a_handshake() {
 fn someone_who_just_joined_waits_for_esi() {
     let (mut both, hello) = start(&[ALICE], ALICE);
     let events = both.handshake(&hello);
-    assert!(matches!(
-        events[..],
-        [Event::ProofChecked { .. }, Event::Pending { .. }]
-    ));
+    assert!(matches!(events[..], [Event::ProofChecked { .. }, Event::Pending { .. }]));
     assert!(both.boss.tick(NOW + PENDING_TIMEOUT - 1).is_empty());
 
     let events = both.boss.set_members(BTreeSet::from([ALICE, BOB]));
-    assert!(matches!(
-        both.member_gets(&sent(&events))[..],
-        [Event::Open { .. }]
-    ));
+    assert!(matches!(both.member_gets(&sent(&events))[..], [Event::Open { .. }]));
 
     let events = both.boss.set_members(BTreeSet::from([ALICE]));
     assert_eq!(closed(&events), Some("left the fleet"));
@@ -163,20 +135,14 @@ fn someone_who_never_joined_is_dropped() {
     let events = both.boss.tick(NOW + PENDING_TIMEOUT);
     assert_eq!(closed(&events), Some("not in the fleet, according to ESI"));
     // Too late now.
-    assert!(both
-        .boss
-        .set_members(BTreeSet::from([ALICE, BOB]))
-        .is_empty());
+    assert!(both.boss.set_members(BTreeSet::from([ALICE, BOB])).is_empty());
 }
 
 #[test]
 fn a_wrong_guess_of_the_boss_learns_nothing_and_is_counted() {
     let (mut both, hello) = start(&[ALICE, BOB], BOB);
     let reply = sent(&both.boss_gets(&hello));
-    assert!(matches!(
-        both.member_gets(&reply)[..],
-        [Event::Ignored { .. }]
-    ));
+    assert!(matches!(both.member_gets(&reply)[..], [Event::Ignored { .. }]));
 
     // One guess per connection.
     assert!(both.boss_gets(&hello).is_empty());
@@ -187,19 +153,10 @@ fn a_wrong_guess_of_the_boss_learns_nothing_and_is_counted() {
 #[test]
 fn a_bad_reply_does_not_keep_us_from_the_real_boss() {
     let (mut both, hello) = start(&[ALICE, BOB], ALICE);
-    let nonsense = Frame::Reply {
-        share: vec![1; 32],
-        sealed: vec![2; 100],
-    };
-    assert!(matches!(
-        both.member_gets(&nonsense)[..],
-        [Event::Ignored { .. }]
-    ));
+    let nonsense = Frame::Reply { share: vec![1; 32], sealed: vec![2; 100] };
+    assert!(matches!(both.member_gets(&nonsense)[..], [Event::Ignored { .. }]));
     let events = both.handshake(&hello);
-    assert!(matches!(
-        both.member_gets(&sent(&events))[..],
-        [Event::Open { .. }]
-    ));
+    assert!(matches!(both.member_gets(&sent(&events))[..], [Event::Open { .. }]));
 }
 
 #[test]
@@ -243,9 +200,7 @@ fn the_boss_is_told_when_the_member_closes() {
     let (mut both, hello) = start(&[ALICE, BOB], ALICE);
     let events = both.handshake(&hello);
     both.member_gets(&sent(&events));
-    let events = both.member_gets(&Frame::Sealed {
-        sealed: vec![0; 272],
-    });
+    let events = both.member_gets(&Frame::Sealed { sealed: vec![0; 272] });
     assert!(closed(&both.boss_gets(&sent(&events))).is_some());
     assert_eq!(both.boss.connected().count(), 0);
 }
@@ -265,8 +220,5 @@ fn a_member_does_not_wait_forever() {
     both.handshake(&hello);
     let deadline = NOW + HANDSHAKE_TIMEOUT + PENDING_TIMEOUT;
     assert!(both.member.tick(deadline - 1).is_empty());
-    assert!(matches!(
-        both.member.tick(deadline)[..],
-        [Event::GaveUp { .. }]
-    ));
+    assert!(matches!(both.member.tick(deadline)[..], [Event::GaveUp { .. }]));
 }
