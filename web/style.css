@@ -39,6 +39,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 header p { flex: 1; margin: 0; color: var(--quiet); }
+header a { color: var(--member); white-space: nowrap; }
 h1 { margin: 0; font: 600 20px var(--mono); color: var(--boss); }
 h2 { margin: 0 0 8px; font-size: 15px; }
 h3 { margin: 20px 0 6px; font-size: 14px; }
