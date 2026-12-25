@@ -87,7 +87,7 @@ impl Scene<'_> {
         let step = self.think(
             "The attacker reads the boss's proof",
             "The keys match, so it can be decrypted. That shows the payload of the boss's token, \
-             with the name and the character ID. It does not show CCP's signature.",
+             with the name and the character ID. It does not show the signature.",
         );
         step.inside = Some(message::open_proof(&proof));
         if !pake {

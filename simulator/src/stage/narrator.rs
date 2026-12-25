@@ -131,7 +131,7 @@ fn went_wrong<'a>(story: &'a mut Story, lane: &str, title: &str, why: &str) -> &
 pub fn what_is_wrong(failed: Check) -> &'static str {
     match failed {
         Check::Format => "cannot be read",
-        Check::Signature => "does not match with a signature of CCP",
+        Check::Signature => "does not match with a signature of the EVE SSO",
         Check::Session => "was made for another session",
         Check::Role => "was made by the other side",
         Check::Issuer => "is about a token that is not from the EVE SSO",
@@ -151,8 +151,9 @@ const MEMBER_HAS_KEYS: &str =
      member calculates the same session ID.";
 
 const PROOF_CHECKED: &str =
-    "Every check has to pass. The signature check says that the sender holds a token signed by CCP, \
-     without ever seeing the signature. The others say that the proof is meant for us, here and now.";
+    "Every check has to pass. The signature check says that the sender holds a token signed by \
+     the EVE SSO, without ever seeing the signature. The others say that the proof is meant for \
+     us, here and now.";
 
 const PENDING: &str =
     "The proof is fine: this really is that character. But ESI does not list it in the fleet. ESI \

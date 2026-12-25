@@ -1,4 +1,4 @@
-//! What CCP signs when you log in: the token of the EVE SSO.
+//! The token of the EVE SSO: what it signs when you log in.
 //!
 //! `header.payload.signature`, each in base64. Only the fields that we check are listed here.
 
@@ -10,7 +10,7 @@ use serde::Deserialize;
 pub struct Header {
     /// How it is signed.
     pub alg: String,
-    /// Which of CCP's keys it is signed with.
+    /// Which key of the EVE SSO it is signed with.
     pub kid: String,
 }
 
@@ -40,7 +40,7 @@ pub enum OneOrMany {
 }
 
 impl Claims {
-    /// CCP's documentation shows both `CHARACTER:EVE:<id>` and `EVE:CHARACTER:<id>`.
+    /// The documentation of the EVE SSO shows both `CHARACTER:EVE:<id>` and `EVE:CHARACTER:<id>`.
     pub fn character_id(&self) -> Option<CharacterId> {
         let eve_last = self.sub.strip_prefix("CHARACTER:EVE:");
         let id = eve_last.or_else(|| self.sub.strip_prefix("EVE:CHARACTER:"))?;

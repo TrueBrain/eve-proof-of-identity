@@ -52,7 +52,7 @@ impl ProofSystem for Recorder {
 
 fn recorder(id: u64, name: &str) -> Recorder {
     let token = token(&claims(id, name));
-    let inner = GqProofs { token, ccp_keys: vec![jwk()], client_id: CLIENT_ID.into() };
+    let inner = GqProofs { token, sso_keys: vec![jwk()], client_id: CLIENT_ID.into() };
     Recorder { inner, made: RefCell::default() }
 }
 

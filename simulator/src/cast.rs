@@ -1,8 +1,8 @@
 //! Who takes part: simulated characters, or real ones that logged in with the EVE SSO.
 
-use crate::stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP};
+use crate::stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_SSO};
 use eve_proof_of_identity::identity::{
-    ccp_keys::{rsa_keys_from_jwks, RsaKey},
+    sso_keys::{rsa_keys_from_jwks, RsaKey},
     Character, CharacterId, Expected, GqProofs, ProofSystem, Role, SessionId,
 };
 use rand_core::OsRng;
@@ -11,7 +11,7 @@ use std::{cell::RefCell, collections::BTreeSet};
 pub struct Cast {
     pub characters: Vec<Character>,
     pub client_id: String,
-    /// The keys that everybody trusts: CCP's or the fake SSO's, never both.
+    /// The keys that everybody trusts: those of the EVE SSO or of the fake one, never both.
     pub trusted_keys: Vec<RsaKey>,
     tokens: Tokens,
     /// Every token that was handed out, to be able to check that none of them leaked.
@@ -30,7 +30,7 @@ impl Cast {
         let names = ["Alice", "Bobby", "Carol", "Mallory"];
         let characters = names.iter().zip(9_000_000_001..);
         let characters = characters.map(|(name, id)| Character { id, name: name.to_string() });
-        let sso = FakeSso::new(FAKE_CCP);
+        let sso = FakeSso::new(FAKE_SSO);
         Cast {
             characters: characters.collect(),
             client_id: "simulated-client-id".into(),
@@ -40,7 +40,7 @@ impl Cast {
         }
     }
 
-    /// `jwks` is CCP's key list. Fails if a token is not one we can use.
+    /// `jwks` is the key list of the EVE SSO. Fails if a token is not one we can use.
     pub fn real(
         jwks: &str,
         client_id: &str,
@@ -94,8 +94,8 @@ impl Cast {
             }
         };
         self.used_tokens.borrow_mut().insert(token.clone());
-        let (ccp_keys, client_id) = (self.trusted_keys.clone(), self.client_id.clone());
-        Ok(GqProofs { token, ccp_keys, client_id })
+        let (sso_keys, client_id) = (self.trusted_keys.clone(), self.client_id.clone());
+        Ok(GqProofs { token, sso_keys, client_id })
     }
 }
 
@@ -106,8 +106,8 @@ fn read_token(
     client_id: &str,
     now: u64,
 ) -> Result<Character, String> {
-    let (token, ccp_keys, client_id) = (token.into(), keys.to_vec(), client_id.into());
-    let proofs = GqProofs { token, ccp_keys, client_id };
+    let (token, sso_keys, client_id) = (token.into(), keys.to_vec(), client_id.into());
+    let proofs = GqProofs { token, sso_keys, client_id };
     let (session, role) = (SessionId([0; 32]), Role::Member);
     let proof = proofs.prove(&session, role, &mut OsRng)?;
     let report = proofs.verify(&proof, &Expected { session, role, character: None }, now);

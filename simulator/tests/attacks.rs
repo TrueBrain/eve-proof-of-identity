@@ -6,7 +6,7 @@ use eve_proof_of_identity_simulator::{
     cast::Cast,
     dice::Dice,
     protections::Protections,
-    stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_CCP},
+    stand_ins::{fake_sso::FakeSso, fake_sso_keys::FAKE_SSO},
     story::Tone,
 };
 use std::collections::BTreeSet;
@@ -144,7 +144,7 @@ fn no_attack_makes_anything_leak_in_the_open() {
 /// Characters that log in with the EVE SSO take another path, and there may be only two of them.
 #[test]
 fn it_is_the_same_with_two_characters_that_logged_in() {
-    let sso = FakeSso::new(FAKE_CCP);
+    let sso = FakeSso::new(FAKE_SSO);
     let key = &sso.public_key;
     let jwks = serde_json::json!({ "keys": [
         { "kty": "RSA", "kid": key.kid, "n": b64(key.n.to_bytes_be()), "e": "AQAB" },

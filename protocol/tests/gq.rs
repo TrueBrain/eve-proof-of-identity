@@ -2,7 +2,7 @@
 
 use eve_proof_of_identity::{
     encoding::unb64,
-    identity::{ccp_keys::RsaKey, gq},
+    identity::{gq, sso_keys::RsaKey},
 };
 use num_bigint::BigUint;
 

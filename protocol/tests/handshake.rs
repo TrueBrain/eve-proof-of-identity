@@ -24,7 +24,7 @@ struct Person {
 impl Person {
     fn new(id: u64, name: &str) -> Person {
         let token = token(&claims(id, name));
-        let proofs = GqProofs { token, ccp_keys: vec![jwk()], client_id: CLIENT_ID.into() };
+        let proofs = GqProofs { token, sso_keys: vec![jwk()], client_id: CLIENT_ID.into() };
         Person { proofs, rng: TestRandom::default() }
     }
 

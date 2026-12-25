@@ -1,10 +1,10 @@
-//! A token issuer for the tests, standing in for CCP.
+//! A token issuer for the tests, standing in for the EVE SSO.
 
 #![allow(dead_code)] // not every test file uses all of it
 
 use eve_proof_of_identity::{
     encoding::b64,
-    identity::{ccp_keys::RsaKey, gq::padded_hash},
+    identity::{gq::padded_hash, sso_keys::RsaKey},
 };
 use num_bigint::BigUint;
 use rand_core::{CryptoRng, RngCore};

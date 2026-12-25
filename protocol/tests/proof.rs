@@ -15,7 +15,7 @@ const BOB: u64 = 90_000_002;
 const EXPECTED: Expected = Expected { session: SESSION, role: Role::Member, character: Some(BOB) };
 
 fn proofs(token: String) -> GqProofs {
-    GqProofs { token, ccp_keys: vec![jwk()], client_id: CLIENT_ID.into() }
+    GqProofs { token, sso_keys: vec![jwk()], client_id: CLIENT_ID.into() }
 }
 
 fn prove(claims: &Value) -> String {
@@ -32,7 +32,7 @@ fn failed(report: &Report) -> Vec<Check> {
     failed.map(|check| check.check).collect()
 }
 
-/// Bob's claims, with one of them changed before CCP signs them.
+/// Bob's claims, with one of them changed before the EVE SSO signs them.
 fn with(claim: &str, value: Value) -> Value {
     let mut claims = claims(BOB, "Bob");
     claims[claim] = value;
@@ -141,7 +141,7 @@ fn unreadable() {
 }
 
 #[test]
-fn a_token_that_ccp_did_not_sign_cannot_be_proven() {
+fn a_token_that_the_sso_did_not_sign_cannot_be_proven() {
     let mut token = token(&claims(BOB, "Bob"));
     let from = token.len() - 20;
     token.replace_range(from..from + 4, "AAAA");

@@ -86,7 +86,7 @@ pub fn open_proof(proof: &str) -> Value {
     header["kid"] = json!({ "the original header": original });
     json!({
         "header": header,
-        "payload, as signed by CCP": read(payload),
-        "GQ proof, instead of CCP's signature": format!("{} ({} characters)", short(gq), gq.len()),
+        "payload, as signed by the EVE SSO": read(payload),
+        "GQ proof, instead of the signature": format!("{} ({} characters)", short(gq), gq.len()),
     })
 }

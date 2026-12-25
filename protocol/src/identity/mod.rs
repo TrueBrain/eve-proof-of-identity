@@ -2,19 +2,19 @@
 //!
 //! This file has all that the rest of the protocol knows about it. How it works:
 //!
-//! 1. [`token`]: what CCP signs when you log in
-//! 2. [`proof`]: that token, with a proof in place of CCP's signature
+//! 1. [`token`]: what the EVE SSO signs when you log in
+//! 2. [`proof`]: that token, with a proof in place of the signature
 //! 3. [`gq`]: the maths of that proof
 //! 4. [`report`]: everything that is checked, and what came out
-//! 5. [`ccp_keys`]: the keys that CCP signs with
+//! 5. [`sso_keys`]: the keys that the EVE SSO signs with
 //!
-//! If CCP stops using RSA, GQ no longer works, and [`GqProofs`] has to be replaced by another
-//! [`ProofSystem`]. Nothing outside of this folder has to change for that.
+//! If the EVE SSO stops using RSA, GQ no longer works, and [`GqProofs`] has to be replaced by
+//! another [`ProofSystem`]. Nothing outside of this folder has to change for that.
 
-pub mod ccp_keys;
 pub mod gq;
 pub mod proof;
 pub mod report;
+pub mod sso_keys;
 pub mod token;
 
 pub use proof::GqProofs;

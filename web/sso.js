@@ -141,9 +141,9 @@ async function requestTokens(parameters) {
   return answer;
 }
 
-/** CCP's public keys, directly from CCP. */
+/** The public keys of the EVE SSO. */
 export async function fetchKeys() {
   const response = await fetch(`${SSO}/oauth/jwks`);
-  if (!response.ok) throw new Error(`Cannot get CCP's keys: ${response.status}`);
+  if (!response.ok) throw new Error(`Cannot get the keys of the EVE SSO: ${response.status}`);
   return response.text();
 }

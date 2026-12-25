@@ -1,20 +1,20 @@
 //! A stand-in for the EVE SSO, so that you can play without logging in.
 //!
-//! Its tokens look like CCP's, but are signed with a key of our own. The simulator trusts either
-//! this key or CCP's, never both.
+//! Its tokens look like the real ones, but are signed with a key of our own. The simulator trusts
+//! either this key or those of the real EVE SSO, never both.
 
 use crate::stand_ins::fake_sso_keys::PrivateKey;
 use eve_proof_of_identity::{
     encoding::b64,
-    identity::{ccp_keys::RsaKey, gq::padded_hash, Character},
+    identity::{gq::padded_hash, sso_keys::RsaKey, Character},
 };
 use num_bigint::BigUint;
 use serde_json::json;
 
-/// CCP's key has this name. An attacker would use the same one.
+/// The key of the EVE SSO has this name. An attacker would use the same one.
 const KEY_ID: &str = "JWT-Signature-Key";
 
-/// How long CCP's tokens are valid, in seconds.
+/// How long tokens of the EVE SSO are valid, in seconds.
 const LIFETIME: u64 = 20 * 60;
 
 #[derive(Clone)]

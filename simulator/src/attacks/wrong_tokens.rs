@@ -14,11 +14,11 @@ pub const FORGE_TOKEN: Attack = Attack {
     id: "forge-token",
     title: "Forge a token",
     story: "The attacker makes a token for the member, and signs it with a key of their own. \
-            That key has the same name as CCP's.",
+            That key has the same name as the one of the EVE SSO.",
     guard: Guard::Check(Check::Signature),
     protection:
-        "Proofs are checked against the keys that CCP itself publishes. Without a signature \
-         of CCP, a token is worthless.",
+        "Proofs are checked against the keys that the EVE SSO itself publishes. Without its \
+         signature, a token is worthless.",
     run: forge_token,
 };
 
@@ -30,7 +30,7 @@ fn forge_token(scene: &mut Scene) -> Attempt {
     let client_id = scene.cast.client_id.clone();
     let forged = GqProofs {
         token: forger.token(&scene.member, &client_id, scene.stage.now),
-        ccp_keys: vec![forger.public_key],
+        sso_keys: vec![forger.public_key],
         client_id,
     };
     let proof = scene.prove_with(&forged, &to_boss.session, Role::Member)?;
@@ -46,7 +46,7 @@ pub const CHANGE_CHARACTER: Attack = Attack {
     guard: Guard::Check(Check::Signature),
     protection:
         "The proof covers the whole token, with the name and the character ID in it. Change \
-         anything, and it no longer matches with CCP's signature.",
+         anything, and it no longer matches with the EVE SSO's signature.",
     run: change_character,
 };
 
@@ -70,7 +70,7 @@ pub const TOKEN_FROM_ANOTHER_APP: Attack = Attack {
     id: "token-from-another-app",
     title: "A token from another EVE app",
     story: "The member also logged in to another EVE app, run by the attacker. So the attacker \
-            has a token of that member that is really signed by CCP.",
+            has a token of that member that is really signed by the EVE SSO.",
     guard: Guard::Check(Check::ClientId),
     protection:
         "Every token says which app it was made for. The boss only accepts tokens that were \

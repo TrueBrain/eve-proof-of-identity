@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum Check {
-    /// It can be read, and is about a token that CCP signs with RSA.
+    /// It can be read, and is about a token that the EVE SSO signs with RSA.
     Format,
-    /// The GQ proof holds, against a key that CCP itself published.
+    /// The GQ proof holds, against a key that the EVE SSO itself published.
     Signature,
     /// It was made for this session. Stops replay and a relay in the middle.
     Session,

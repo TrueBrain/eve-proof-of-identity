@@ -6,7 +6,8 @@
 //! sig^e = G  (mod n)        G = the padded hash of the text, which anyone can compute
 //! ```
 //!
-//! Only CCP can make `sig`. We want to show that we have it, but whoever sees it could reuse it. So:
+//! Only the EVE SSO can make `sig`. We want to show that we have it, but whoever sees it could
+//! reuse it. So:
 //!
 //! ```text
 //! Q = 1 / sig               our secret
@@ -32,7 +33,7 @@
 //! NOTE: `num-bigint` does not run in constant time. That is fine for a proof of concept. A real
 //! client should use a constant-time library for everything that touches `sig`, `Q` or `r`.
 
-use crate::identity::ccp_keys::RsaKey;
+use crate::identity::sso_keys::RsaKey;
 use num_bigint::BigUint;
 use rand_core::CryptoRngCore;
 use sha2::{Digest, Sha256};
@@ -44,7 +45,8 @@ use sha3::{
 /// How sure the verifier wants to be: a cheater has a chance of 1 in 2^256.
 const SECURITY_BITS: u64 = 256;
 
-/// Prove that we hold `signature`, CCP's signature over `signed_text`. The proof covers `message`.
+/// Prove that we hold `signature`, the EVE SSO's signature over `signed_text`. The proof covers
+/// `message`.
 ///
 /// Returns `None` if `signature` is not a valid signature in the first place.
 pub fn prove(
@@ -72,7 +74,8 @@ pub fn prove(
     Some(proof)
 }
 
-/// Check that whoever made `proof` holds CCP's signature over `signed_text`, and meant `message`.
+/// Check that whoever made `proof` holds the EVE SSO's signature over `signed_text`, and meant
+/// `message`.
 pub fn verify(key: &RsaKey, signed_text: &[u8], message: &[u8], proof: &[u8]) -> bool {
     let challenges_len = rounds(key) * challenge_len(key);
     if proof.len() != challenges_len + rounds(key) * modulus_len(key) {

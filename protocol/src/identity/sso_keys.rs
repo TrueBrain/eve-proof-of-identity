@@ -1,4 +1,4 @@
-//! CCP's public keys, as published on <https://login.eveonline.com/oauth/jwks>
+//! The public keys of the EVE SSO, as published on <https://login.eveonline.com/oauth/jwks>
 
 use crate::encoding::unb64;
 use num_bigint::BigUint;
@@ -10,13 +10,13 @@ pub struct RsaKey {
     pub kid: String,
     /// The modulus.
     pub n: BigUint,
-    /// The public exponent. CCP uses 65537.
+    /// The public exponent. The EVE SSO uses 65537.
     pub e: BigUint,
 }
 
 /// Read the RSA keys from a JWKS document.
 ///
-/// CCP also publishes an ES256 key. GQ only works with RSA, so that one is skipped.
+/// The EVE SSO also publishes an ES256 key. GQ only works with RSA, so that one is skipped.
 pub fn rsa_keys_from_jwks(jwks: &str) -> Result<Vec<RsaKey>, String> {
     #[derive(Deserialize)]
     struct Jwks {

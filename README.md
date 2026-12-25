@@ -12,24 +12,24 @@ This proof of concept shows that it can be done, with nothing more than the logi
 
 ## What we want to prove
 
-1. **You are who you say you are.** The other side knows which character you are, because CCP signed for it.
+1. **You are who you say you are.** The other side knows which character you are, because the EVE SSO signed for it.
 2. **Nobody can reuse your proof.** It is good for one conversation. Neither the other side nor the relay can
    use it to pass for you.
 3. **Only the fleet gets in.** Members only talk to the boss of their fleet, and the boss only to its members.
 4. **The relay cannot listen in.** It cannot read or change what you say, and is not told who you are.
-5. **Nobody else is needed.** There is no central server that vouches for people or keeps a secret. CCP does not
-   have to change anything.
+5. **Nobody else is needed.** There is no central server that vouches for people or keeps a secret. Nothing
+   about EVE has to change.
 
 Each of these has its limits. Those are [listed below](#what-it-does-not-do).
 
 ## The idea
 
-When you log in with the EVE SSO, the app gets a token: a statement of who you are, signed by CCP. That is exactly
-the proof we need, but you cannot just show it to someone. Whoever has your token can pass for you.
+When you log in with the EVE SSO, the app gets a token: a statement of who you are, signed by the EVE SSO. That is
+exactly the proof we need, but you cannot just show it to someone. Whoever has your token can pass for you.
 
 So you don't show the signature. Instead, you prove that you *have* it, with a bit of math called a
-Guillou-Quisquater (GQ) proof. The other side can check that against the public keys of CCP, but learns nothing they
-could use themselves. The proof is also tied to this one conversation, so it is worthless anywhere else.
+Guillou-Quisquater (GQ) proof. The other side can check that against the public keys of the EVE SSO, but learns
+nothing they could use themselves. The proof is also tied to this one conversation, so it is worthless anywhere else.
 
 ## How it works
 
@@ -81,7 +81,7 @@ characters, or log in with two or more of your own; the tokens stay in the brows
   are ignored. But every hello and every answer takes some work to check. To limit how many someone can send is up to
   the relay and the app.
 * **The relay can always block.** It can drop messages or break a connection, but not read or change them.
-* **It only works as long as CCP signs with RSA** (RS256). If that changes, the GQ proof has to be replaced by
+* **It only works as long as the EVE SSO signs with RSA** (RS256). If that changes, the GQ proof has to be replaced by
   something else.
 * **It had no independent review, and is not constant-time.** The GQ code uses a general big-number library. Do not
   use this for real before both are fixed.

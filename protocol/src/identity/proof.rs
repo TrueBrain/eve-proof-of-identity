@@ -1,4 +1,5 @@
-//! The identity proof: "CCP says I am this character, and I am talking in this session, in this role".
+//! The identity proof: "The EVE SSO says I am this character, and I am talking in this session, in
+//! this role".
 //!
 //! We hold an SSO token: `header.payload.signature`. Sending it would let the other side reuse it.
 //! So we send `header.payload` with a GQ proof in place of the signature (see [`super::gq`]):
@@ -13,8 +14,8 @@
 //! The proof covers the new header, so nobody can change the session or the role.
 
 use super::{
-    ccp_keys::RsaKey,
     gq,
+    sso_keys::RsaKey,
     token::{self, Claims},
     Character, Check, CheckResult, Expected, ProofSystem, Report, Role, SessionId,
 };
@@ -29,8 +30,8 @@ const CLOCK_SLACK: u64 = 60;
 pub struct GqProofs {
     /// Our own access token, including the signature. The signature is never part of a proof.
     pub token: String,
-    /// CCP's keys, fetched directly from CCP.
-    pub ccp_keys: Vec<RsaKey>,
+    /// The keys of the EVE SSO, fetched directly from there.
+    pub sso_keys: Vec<RsaKey>,
     /// The client ID of our app.
     pub client_id: String,
 }
@@ -49,7 +50,7 @@ struct ReceivedProof<'a> {
     header: ProofHeader,
     claims: Claims,
     character: Character,
-    /// The text that CCP signed: the original header, and the payload.
+    /// The text that the EVE SSO signed: the original header, and the payload.
     signed_text: String,
     /// The text that the GQ proof covers: the new header, and the payload.
     message: String,
@@ -81,7 +82,7 @@ impl ProofSystem for GqProofs {
         let message = format!("{}.{payload}", b64(proof_header));
 
         let proof = gq::prove(key, signed_text.as_bytes(), &signature, message.as_bytes(), rng)
-            .ok_or("our token is not signed by CCP")?;
+            .ok_or("our token is not signed by the EVE SSO")?;
         Ok(format!("{message}.{}", b64(proof)))
     }
 
@@ -132,8 +133,8 @@ impl GqProofs {
         let (signed_text, message) = (proof.signed_text.as_bytes(), proof.message.as_bytes());
         let holds = gq::verify(proof.key, signed_text, message, &proof.gq_proof);
         let detail = match holds {
-            true => "the sender holds CCP's signature over this token",
-            false => "the sender does not hold CCP's signature, or changed something",
+            true => "the sender holds the EVE SSO's signature over this token",
+            false => "the sender does not hold the EVE SSO's signature, or changed something",
         };
         check(Check::Signature, holds, detail.into());
 
@@ -163,14 +164,14 @@ impl GqProofs {
         checks
     }
 
-    /// The CCP key that a token's header (in base64) refers to. Insists on RS256.
+    /// The EVE SSO key that a token's header (in base64) refers to. Insists on RS256.
     fn key_for(&self, token_header: &str) -> Result<&RsaKey, String> {
         let header: token::Header =
             token::decode(token_header).ok_or("the token's header is malformed")?;
         if header.alg != "RS256" {
             return Err(format!("the token is signed with {}, GQ needs RS256", header.alg));
         }
-        let key = self.ccp_keys.iter().find(|key| key.kid == header.kid);
-        key.ok_or(format!("CCP has no key named {}", header.kid))
+        let key = self.sso_keys.iter().find(|key| key.kid == header.kid);
+        key.ok_or(format!("the EVE SSO has no key named {}", header.kid))
     }
 }
