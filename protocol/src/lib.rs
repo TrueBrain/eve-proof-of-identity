@@ -5,9 +5,15 @@
 //! 1. [`gq`]: prove you hold a signature without showing it
 //! 2. [`proof`]: use that to prove which EVE character you are
 //! 3. [`pake`]: agree on a secret key, without revealing who the boss is
+//! 4. [`channel`]: encrypt messages with that key
+//! 5. [`room`]: find each other on the relay
 
+pub mod channel;
 pub mod encoding;
 pub mod gq;
 pub mod keys;
 pub mod pake;
 pub mod proof;
+pub mod room;
+pub mod session;
+pub mod wire;

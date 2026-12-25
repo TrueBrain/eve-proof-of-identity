@@ -1,0 +1,44 @@
+//! How the members of a fleet find each other on the relay, and what they know that it does not.
+
+use crate::{encoding::lp, proof::CharacterId};
+use argon2::{Algorithm, Argon2, Params, Version};
+
+/// What a client derives from its own ESI call, `GET /characters/{id}/fleet`.
+#[derive(Clone)]
+pub struct Room {
+    /// Tells the relay who belongs together. Everyone in the fleet derives the same.
+    ///
+    /// Derived from the fleet ID with a slow hash. A relay can still find the fleet ID by trying them
+    /// all: it takes longer, but it is not impossible.
+    pub id: [u8; 32],
+    /// Who is the boss, according to ESI.
+    pub boss: CharacterId,
+    /// What the fleet knows and the relay does not. See [`crate::pake`].
+    pub secret: Vec<u8>,
+}
+
+impl Room {
+    pub fn new(fleet_id: u64, boss: CharacterId) -> Room {
+        Room {
+            id: room_id(fleet_id),
+            boss,
+            secret: secret(fleet_id, boss),
+        }
+    }
+}
+
+fn room_id(fleet_id: u64) -> [u8; 32] {
+    // 19 MiB of memory, 2 passes, 1 thread.
+    let params = Params::new(19 * 1024, 2, 1, Some(32)).expect("valid parameters");
+    let mut id = [0; 32];
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into(fleet_id.to_string().as_bytes(), b"eve-gq/1/room", &mut id)
+        .expect("valid lengths");
+    id
+}
+
+fn secret(fleet_id: u64, boss: CharacterId) -> Vec<u8> {
+    [fleet_id, boss]
+        .map(|number| lp(number.to_string().as_bytes()))
+        .concat()
+}
