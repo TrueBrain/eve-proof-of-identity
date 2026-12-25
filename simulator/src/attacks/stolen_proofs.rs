@@ -17,15 +17,16 @@ pub const GROUP: Group = Group {
 pub const REPLAY_OLD_PROOF: Attack = Attack {
     id: "replay-old-proof",
     title: "Replay an old proof",
-    story: "The relay got hold of the boss's proof in an earlier session. It now shows that \
-            proof to a member, to pass for the boss.",
+    story: "A fleet member gets the boss's proof in a normal handshake. They then show it to \
+            another member, to pass for the boss.",
     guard: Guard::Check(Check::Session),
-    protection: "Every proof is made for one session. In any other session it is worthless.",
+    protection: "Every proof is made for one session. In any other session it is worthless, no \
+                 matter how fresh it is.",
     run: replay_old_proof,
 };
 
 fn replay_old_proof(scene: &mut Scene) -> Attempt {
-    scene.evil_relay();
+    scene.outside_attacker();
     let boss_sid = scene.start_boss();
     let recorded = scene.hello_to_boss(&boss_sid, &scene.right_room())?.boss_proof;
 
@@ -33,14 +34,14 @@ fn replay_old_proof(scene: &mut Scene) -> Attempt {
     scene.intercept(&hello);
     let mut to_member = scene.answer_member(&member_sid, &hello, |_| recorded)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
-    Ok(format!("The member thinks the relay is the boss, and tells it “{text}”."))
+    Ok(format!("The member thinks the attacker is the boss, and tells them “{text}”."))
 }
 
 pub const EDIT_SESSION: Attack = Attack {
     id: "edit-session",
     title: "Edit the session in an old proof",
-    story: "Like replaying an old proof, but the relay first changes the session ID in the old proof to that \
-            of the new session.",
+    story: "Like replaying an old proof, but the attacker first changes the session ID in the old \
+            proof to that of the new session.",
     guard: Guard::Check(Check::Signature),
     protection: "The session is part of what the proof covers. Change it, and the proof no longer \
                  holds.",
@@ -48,7 +49,7 @@ pub const EDIT_SESSION: Attack = Attack {
 };
 
 fn edit_session(scene: &mut Scene) -> Attempt {
-    scene.evil_relay();
+    scene.outside_attacker();
     let boss_sid = scene.start_boss();
     let recorded = scene.hello_to_boss(&boss_sid, &scene.right_room())?.boss_proof;
 
@@ -58,7 +59,7 @@ fn edit_session(scene: &mut Scene) -> Attempt {
         |session: &SessionId| edit(&recorded, 0, json!({ "eve_proof_session": b64(session.0) }));
     let mut to_member = scene.answer_member(&member_sid, &hello, edit)?;
     let text = scene.listen_to_member(&member_sid, &mut to_member)?;
-    Ok(format!("The member thinks the relay is the boss, and tells it “{text}”."))
+    Ok(format!("The member thinks the attacker is the boss, and tells them “{text}”."))
 }
 
 pub const SEND_PROOF_BACK: Attack = Attack {
