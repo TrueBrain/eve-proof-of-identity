@@ -28,7 +28,7 @@ pub enum App {
 pub struct Client {
     pub character: Character,
     pub app: App,
-    proofs: WeakenedProofs,
+    pub proofs: WeakenedProofs,
 }
 
 /// A frame on its way, with what to tell about it.
@@ -184,6 +184,7 @@ impl Stage {
             .story
             .step(&from, tone, &message.title, &message.explain);
         step.to = to;
+        step.fact("connection", short(&message.from));
         step.inside = message.inside.clone();
         step.wire = Some(json!(ToRelay::Send {
             to: message.to.clone(),

@@ -11,6 +11,7 @@ use eve_gq_protocol::{
     proof::{CharacterId, GqProofs},
     wire::Sid,
 };
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -24,6 +25,37 @@ pub struct Simulation {
 
 type Outcome = Result<(), String>;
 
+/// Everything you can do with the buttons on the web page.
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum Action {
+    StartRelay,
+    CreateFleet {
+        boss: CharacterId,
+        members: BTreeSet<CharacterId>,
+    },
+    SetInFleet {
+        id: CharacterId,
+        in_fleet: bool,
+    },
+    ChangeBoss {
+        id: CharacterId,
+    },
+    Connect {
+        id: CharacterId,
+    },
+    Disconnect {
+        id: CharacterId,
+    },
+    Say {
+        id: CharacterId,
+        text: String,
+    },
+    Wait {
+        seconds: u64,
+    },
+}
+
 impl Simulation {
     pub fn new(cast: Cast, settings: Settings, now: u64) -> Simulation {
         let stage = Stage::new(now);
@@ -34,6 +66,28 @@ impl Simulation {
             esi: None,
             relay_is_on: false,
         }
+    }
+
+    pub fn act(&mut self, action: Action) -> Outcome {
+        self.refresh_tokens()?;
+        match action {
+            Action::StartRelay => self.start_relay(),
+            Action::CreateFleet { boss, members } => self.create_fleet(boss, members),
+            Action::SetInFleet { id, in_fleet } => self.set_in_fleet(id, in_fleet),
+            Action::ChangeBoss { id } => self.change_boss(id),
+            Action::Connect { id } => self.connect(id),
+            Action::Disconnect { id } => self.disconnect(id),
+            Action::Say { id, text } => self.say(id, &text),
+            Action::Wait { seconds } => self.wait(seconds),
+        }
+    }
+
+    /// Tokens are valid for 20 minutes. Every app replaces its own in time.
+    fn refresh_tokens(&mut self) -> Outcome {
+        for client in self.stage.clients.values_mut() {
+            client.proofs.inner = self.cast.proofs(client.character.id, self.stage.now)?;
+        }
+        Ok(())
     }
 
     pub fn start_relay(&mut self) -> Outcome {

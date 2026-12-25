@@ -18,3 +18,5 @@ pub mod settings;
 pub mod simulation;
 pub mod stage;
 pub mod story;
+#[cfg(target_arch = "wasm32")]
+mod wasm;

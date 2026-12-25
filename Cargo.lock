@@ -188,10 +188,12 @@ version = "0.1.0"
 dependencies = [
  "eve-gq-protocol",
  "getrandom",
+ "js-sys",
  "num-bigint",
  "rand_core",
  "serde",
  "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]
