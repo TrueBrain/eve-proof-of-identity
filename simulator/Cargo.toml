@@ -2,6 +2,8 @@
 name = "eve-gq-simulator"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/TrueBrain/eve-proof-of-identity"
 description = "Plays the eve-gq protocol in one process: relay, ESI, SSO, clients and attackers"
 
 [lib]

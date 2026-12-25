@@ -2,6 +2,8 @@
 name = "eve-gq-protocol"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/TrueBrain/eve-proof-of-identity"
 description = "Fleet boss and fleet member prove to each other who they are, through a relay neither trusts"
 
 # No networking, no clock, no source of randomness, no WASM: the caller hands those in.

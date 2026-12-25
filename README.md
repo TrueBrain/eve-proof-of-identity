@@ -104,3 +104,7 @@ cannot be switched off. Attack 13 always works: that is the known limit above.
 register your own on <https://developers.eveonline.com/>, and change the callback URLs in that same
 file. A real app needs a client ID of its own: it is how the protocol tells tokens of your app from
 those of others.
+
+## License
+
+[MIT](LICENSE)
